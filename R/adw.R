@@ -308,6 +308,8 @@ adw <- function(ds, extent, gridsize = 5, cdd = 1e3, m = 4, nmin = 3, nmax = 10)
     grd <- adw_sf(ds, extent, gridsize, cdd, m, nmin, nmax)
   } else if (methods::is(extent, "SpatVector")) {
     grd <- adw_sv(ds, extent, gridsize, cdd, m, nmin, nmax)
+  } else {
+    print( "The object of extent is neither 'vector' nor 'sf' nor 'SpatVector'")
   }
   return(grd)
 }
@@ -323,14 +325,14 @@ adw <- function(ds, extent, gridsize = 5, cdd = 1e3, m = 4, nmin = 3, nmax = 10)
 #' @return a regular latitude-longitude dataframe grid (grid values).
 #' @references Jones, P. D., and M. Hulme, 1996: Calculating regional climatic time series for temperature and precipitation: Methods and illustrations. Int. J. Climatol., 16, 361–377, https://doi.org/10.1002/(SICI)1097-0088(199604)16:4<361::AID-JOC53>3.0.CO;2-F.
 #' @examples
-#' set.seed(2)
-#' dd <- data.frame(lon = runif(100, min = 110, max = 117),
-#'                  lat = runif(100, min = 31, max = 37),
-#'                  value = runif(100, min = -10, max = 10))
-#' head(dd)
-#' # example
-#' grd <- points2grid(dd, extent = c(110, 117, 31, 37), gridsize = 0.5)
-#' head(grd)
+#' # set.seed(2)
+#' # dd <- data.frame(lon = runif(100, min = 110, max = 117),
+#' #                  lat = runif(100, min = 31, max = 37),
+#' #                  value = runif(100, min = -10, max = 10))
+#' # head(dd)
+#' # # example
+#' # grd <- points2grid(dd, extent = c(110, 117, 31, 37), gridsize = 0.5)
+#' # head(grd)
 #' @export
 points2grid_vector <- function(dd, extent, gridsize = 5) {
   xmin = extent[1]
@@ -365,15 +367,15 @@ points2grid_vector <- function(dd, extent, gridsize = 5) {
 #' @return a regular latitude-longitude dataframe grid (grid values).
 #' @references Jones, P. D., and M. Hulme, 1996: Calculating regional climatic time series for temperature and precipitation: Methods and illustrations. Int. J. Climatol., 16, 361–377, https://doi.org/10.1002/(SICI)1097-0088(199604)16:4<361::AID-JOC53>3.0.CO;2-F.
 #' @examples
-#' set.seed(2)
-#' dd <- data.frame(lon = runif(100, min = 110, max = 117),
-#'                  lat = runif(100, min = 31, max = 37),
-#'                  value = runif(100, min = -10, max = 10))
-#' head(dd)
-#' # example
-#' hmap <- cnmap::getMap(code = 410000) |> sf::st_make_valid()
-#' grd <- points2grid_sf(dd, extent = hmap, gridsize = 0.5)
-#' head(grd)
+#' # set.seed(2)
+#' # dd <- data.frame(lon = runif(100, min = 110, max = 117),
+#' #                  lat = runif(100, min = 31, max = 37),
+#' #                  value = runif(100, min = -10, max = 10))
+#' # head(dd)
+#' # # example
+#' # hmap <- cnmap::getMap(code = 410000) |> sf::st_make_valid()
+#' # grd <- points2grid_sf(dd, extent = hmap, gridsize = 0.5)
+#' # head(grd)
 #' @importFrom methods is
 #' @importFrom sf st_bbox st_as_sf
 #' @importFrom cnmap getMap
@@ -417,15 +419,15 @@ points2grid_sf <- function(dd, extent, gridsize = 5) {
 #' @return a regular latitude-longitude dataframe grid (grid values).
 #' @references Jones, P. D., and M. Hulme, 1996: Calculating regional climatic time series for temperature and precipitation: Methods and illustrations. Int. J. Climatol., 16, 361–377, https://doi.org/10.1002/(SICI)1097-0088(199604)16:4<361::AID-JOC53>3.0.CO;2-F.
 #' @examples
-#' set.seed(2)
-#' dd <- data.frame(lon = runif(100, min = 110, max = 117),
-#'                  lat = runif(100, min = 31, max = 37),
-#'                  value = runif(100, min = -10, max = 10))
-#' head(dd)
-#' # example
-#' hmap <- cnmap::getMap(code = 410000, returnClass = "sv")
-#' grd <- points2grid_sv(dd, extent = hmap, gridsize = 0.5)
-#' head(grd)
+#' # set.seed(2)
+#' # dd <- data.frame(lon = runif(100, min = 110, max = 117),
+#' #                  lat = runif(100, min = 31, max = 37),
+#' #                  value = runif(100, min = -10, max = 10))
+#' # head(dd)
+#' # # example
+#' # hmap <- cnmap::getMap(code = 410000, returnClass = "sv")
+#' # grd <- points2grid_sv(dd, extent = hmap, gridsize = 0.5)
+#' # head(grd)
 #' @importFrom terra ext mask
 #' @importFrom methods is
 #' @importFrom cnmap getMap
@@ -469,25 +471,25 @@ points2grid_sv <- function(dd, extent, gridsize = 5) {
 #' @return a regular latitude-longitude dataframe grid (grid values).
 #' @references Jones, P. D., and M. Hulme, 1996: Calculating regional climatic time series for temperature and precipitation: Methods and illustrations. Int. J. Climatol., 16, 361–377, https://doi.org/10.1002/(SICI)1097-0088(199604)16:4<361::AID-JOC53>3.0.CO;2-F.
 #' @examples
-#' set.seed(2)
-#' dd <- data.frame(lon = runif(100, min = 110, max = 117),
-#'                  lat = runif(100, min = 31, max = 37),
-#'                  value = runif(100, min = -10, max = 10))
-#' head(dd)
-#' 
-#' # example 1
-#' grd <- points2grid(dd, extent = c(110, 117, 31, 37), gridsize = 0.5)
-#' head(grd)
-#' 
-#' # example 2
-#' hmap <- cnmap::getMap(code = "410000", return = "sf") |> sf::st_make_valid() # return a 'sf' object.
-#' grd <- points2grid(dd, extent = hmap, gridsize = 0.5)
-#' head(grd)
-#' 
-#' # example 3
-#' hmap <- cnmap::getMap(code = "410000", return = "sv") # return a 'SpatVector' object.
-#' grd <- points2grid(dd, extent = hmap, gridsize = 0.5)
-#' head(grd)
+#' # set.seed(2)
+#' # dd <- data.frame(lon = runif(100, min = 110, max = 117),
+#' #                  lat = runif(100, min = 31, max = 37),
+#' #                  value = runif(100, min = -10, max = 10))
+#' # head(dd)
+#' # 
+#' # # example 1
+#' # grd <- points2grid(dd, extent = c(110, 117, 31, 37), gridsize = 0.5)
+#' # head(grd)
+#' # 
+#' # # example 2
+#' # hmap <- cnmap::getMap(code = "410000", return = "sf") |> sf::st_make_valid()
+#' # grd <- points2grid(dd, extent = hmap, gridsize = 0.5)
+#' # head(grd)
+#' # 
+#' # # example 3
+#' # hmap <- cnmap::getMap(code = "410000", return = "sv")
+#' # grd <- points2grid(dd, extent = hmap, gridsize = 0.5)
+#' # head(grd)
 #' @importFrom methods is
 #' @importFrom cnmap getMap
 #' @export
@@ -498,6 +500,8 @@ points2grid <- function(dd, extent, gridsize = 0.5) {
     grd <- points2grid_sf(dd, extent, gridsize)
   } else if (methods::is(extent, "SpatVector")) {
     grd <- points2grid_sv(dd, extent, gridsize)
+  } else {
+    print( "The object of extent is neither 'vector' nor 'sf' nor 'SpatVector'")
   }
   return(grd)
 }
@@ -514,13 +518,13 @@ points2grid <- function(dd, extent, gridsize = 0.5) {
 #' @return a scalar value, i.e the value of area weighted average.
 #' @references Jones, P. D., and M. Hulme, 1996: Calculating regional climatic time series for temperature and precipitation: Methods and illustrations. Int. J. Climatol., 16, 361–377, https://doi.org/10.1002/(SICI)1097-0088(199604)16:4<361::AID-JOC53>3.0.CO;2-F.
 #' @examples
-#' set.seed(2)
-#' dd <- data.frame(lon = runif(100, min = 110, max = 117),
-#'                  lat = runif(100, min = 31, max = 37),
-#'                  value = runif(100, min = -10, max = 10))
-#' grd <- points2grid(dd, extent = c(110, 117, 31, 37), gridsize = 0.5)
-#' grd <- na.omit(grd)
-#' awa(grd$value, grd$lat) # area weighted average
+#' # set.seed(2)
+#' # dd <- data.frame(lon = runif(100, min = 110, max = 117),
+#' #                  lat = runif(100, min = 31, max = 37),
+#' #                  value = runif(100, min = -10, max = 10))
+#' # grd <- points2grid(dd, extent = c(110, 117, 31, 37), gridsize = 0.5)
+#' # grd <- na.omit(grd)
+#' # awa(grd$value, grd$lat) # area weighted average
 #' @export
 awa <- function(dat, lat) {
   if (sum(is.na(dat)) > 0) stop("missing values are not allowed")

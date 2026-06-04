@@ -1,11 +1,11 @@
 Package: adw
 Title: Angular Distance Weighting Interpolation
-Version: 0.4.0
+Version: 0.4.2
 Authors@R: 
     c(person(given = "Panfeng", 
              family = "Zhang", 
              role = c("aut", "cre"),
-             email = "zhangpanfeng@jlnu.edu.cn", 
+             email = "zhangpf08@163.com", 
              comment = c(ORCID = "0000-0001-6084-9231")),
       person(given = "Guoyu",
              family = "Ren",
@@ -19,19 +19,20 @@ Authors@R:
       person(given = "Xiang",
              family = "Zheng",
              role = "ctb"))
-Maintainer: Panfeng Zhang <zhangpanfeng@jlnu.edu.cn>
-Description: The irregularly-spaced data are interpolated onto regular latitude-longitude grids by weighting each station according to its distance and angle from the center of a search radius. In addition to this, a simple method which gridding the irregularly-spaced data points onto regular latitude-longitude grids by averaging all points in grid-boxes was also provided.
+Maintainer: Panfeng Zhang <zhangpf08@163.com>
+Description: The irregularly-spaced data are interpolated onto regular latitude-longitude grids by weighting each station according to its distance and angle from the center of a search radius. In addition to this, we also provide a simple way (Jones and Hulme, 1996) to grid the irregularly-spaced data points onto regular latitude-longitude grids by averaging all stations in grid-boxes. This study was supported by the National Natural Science Foundation of China (NSFC, Grant No. 42205177).
 URL: https://github.com/PanfengZhang/adw
 BugReports: https://github.com/PanfengZhang/adw/issues
-Depends: R (>= 4.2.0)
+Depends: R (>= 4.3.0)
 Imports: methods, sf, terra, cnmap
 License: GPL-3
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
-RoxygenNote: 7.3.1
+RoxygenNote: 7.3.3
 LazyData: true
 Suggests: 
     knitr,
     rmarkdown,
-    ggplot2
+    ggplot2, 
+    tibble
 VignetteBuilder: knitr

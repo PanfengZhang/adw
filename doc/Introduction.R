@@ -5,7 +5,7 @@ knitr::opts_chunk$set(
 )
 
 ## ----eval=FALSE---------------------------------------------------------------
-#  install.packages("adw")
+# install.packages("adw")
 
 ## ----message=FALSE------------------------------------------------------------
 library(sf)
@@ -113,7 +113,7 @@ ggplot() +
                        limits = c(0, 100),
                        name = expression("\u00B0C"),
                        na.value = "white") +
-  ggtitle("Angular distance weighting interpolation") +
+  ggtitle("Averaging all stations in grid-boxes") +
   theme_bw() +
   theme(axis.title = element_blank(),
         legend.key.width = unit(0.5,"cm"),

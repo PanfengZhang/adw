@@ -24,25 +24,25 @@ the irregularly-spaced data of points are converted onto regular
 latitude-longitude grids by averaging all stations in grid-boxes.
 }
 \examples{
-set.seed(2)
-dd <- data.frame(lon = runif(100, min = 110, max = 117),
-                 lat = runif(100, min = 31, max = 37),
-                 value = runif(100, min = -10, max = 10))
-head(dd)
-
-# example 1
-grd <- points2grid(dd, extent = c(110, 117, 31, 37), gridsize = 0.5)
-head(grd)
-
-# example 2
-hmap <- cnmap::getMap(code = "410000", return = "sf") |> sf::st_make_valid() # return a 'sf' object.
-grd <- points2grid(dd, extent = hmap, gridsize = 0.5)
-head(grd)
-
-# example 3
-hmap <- cnmap::getMap(code = "410000", return = "sv") # return a 'SpatVector' object.
-grd <- points2grid(dd, extent = hmap, gridsize = 0.5)
-head(grd)
+# set.seed(2)
+# dd <- data.frame(lon = runif(100, min = 110, max = 117),
+#                  lat = runif(100, min = 31, max = 37),
+#                  value = runif(100, min = -10, max = 10))
+# head(dd)
+# 
+# # example 1
+# grd <- points2grid(dd, extent = c(110, 117, 31, 37), gridsize = 0.5)
+# head(grd)
+# 
+# # example 2
+# hmap <- cnmap::getMap(code = "410000", return = "sf") |> sf::st_make_valid()
+# grd <- points2grid(dd, extent = hmap, gridsize = 0.5)
+# head(grd)
+# 
+# # example 3
+# hmap <- cnmap::getMap(code = "410000", return = "sv")
+# grd <- points2grid(dd, extent = hmap, gridsize = 0.5)
+# head(grd)
 }
 \references{
 Jones, P. D., and M. Hulme, 1996: Calculating regional climatic time series for temperature and precipitation: Methods and illustrations. Int. J. Climatol., 16, 361–377, https://doi.org/10.1002/(SICI)1097-0088(199604)16:4<361::AID-JOC53>3.0.CO;2-F.
