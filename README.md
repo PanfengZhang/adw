@@ -19,27 +19,63 @@ vignette: >
 
 ## Angular Distance Weighting Interpolation
 
-The irregularly-spaced data are interpolated onto regular latitude-longitude grids by weighting each station according to its distance and angle from the center of a search radius.
+The `adw` package interpolates irregularly spaced station observations onto
+regular longitude-latitude grids using angular distance weighting. Each
+interpolated value depends on the distances to nearby stations and the angular
+separation between those stations as seen from the grid point.
 
-In addition to this, we also provide a simple way (Jones and Hulme, 1996) to grid the irregularly-spaced data points onto regular latitude-longitude grids by averaging all stations in grid-boxes.
+Use `points2grid()` to average station observations within grid cells
+(Jones and Hulme, 1996), and `awa()` to calculate area-weighted averages of
+gridded values.
 
-## Reference
+## Citation
 
-Caesar, J., L. Alexander, and R. Vose, 2006: Large-scale changes in observed daily maximum and minimum temperatures: Creation and analysis of a new gridded data set. Journal of Geophysical Research, 111, <https://doi.org/10.1029/2005JD006280>.
+If you use `adw` in your research, please cite the version of the package you
+used. This R command prints the citation for the installed version.
 
-Jones, P. D., and M. Hulme, 1996: Calculating regional climatic time series for temperature and precipitation: Methods and illustrations. Int. J. Climatol., 16, 361–377, <https://doi.org/10.1002/(SICI)1097-0088(199604)16:4&lt;361::AID-JOC53&gt;3.0.CO;2-F>.
+```r
+citation("adw")
+```
+
+The `adw_paper_r()` and `adw_paper_rcpp()` functions were developed for the
+following manuscript.
+
+> Panfeng Zhang, Guoyu Ren, Xiaolan L. Wang, Yun Qin, Yuyu Ren, Xiubao Sun,
+> Guowei Yang, Jiajun He, Xiang Zheng, Siqi Zhang, and Chenchen Ren.
+> *A global gridded dataset of daily surface air temperature over land since 1900*.
+> Unpublished manuscript.
+
+When a public version of the manuscript is available, please cite that version
+alongside the package if you refer to the associated dataset.
+
+## References
+
+Caesar, J., Alexander, L., and Vose, R. (2006). Large-scale changes in observed
+daily maximum and minimum temperatures: Creation and analysis of a new gridded
+data set. *Journal of Geophysical Research*, 111.
+<https://doi.org/10.1029/2005JD006280>
+
+Jones, P. D., and Hulme, M. (1996). Calculating regional climatic time series
+for temperature and precipitation: Methods and illustrations. *International
+Journal of Climatology*, 16(4), 361–377.
+<https://doi.org/10.1002/(SICI)1097-0088(199604)16:4%3C361::AID-JOC53%3E3.0.CO;2-F>
 
 
 ## Installation
 
-Install the latest CRAN release via command:
+To install the latest CRAN release, run the following command.
 
 ```r
 install.packages("adw")
 ```
 
-## generate data and plot scatter
+## Examples
 
+All station locations and temperature values in these examples are simulated.
+
+### Example 1. Simulate and plot station observations
+
+Generate simulated temperatures and plot the station locations on a map of Henan, China.
 
 ```r
 library(sf)
@@ -62,7 +98,7 @@ ggplot() +
                          breaks = seq(from = 25, to = 32, by = 1),
                          limits = c(0, 100),
                          name = expression("\u00B0C")) +
-  ggtitle("The irregularly-spaced data") +
+  ggtitle("Simulated station observations") +
   theme_bw() +
   theme(axis.title = element_blank(),
         legend.key.width = unit(0.5,"cm"),
@@ -70,12 +106,11 @@ ggplot() +
         plot.title = element_text(hjust = 0.5, size = 11))
 ```
 
-![](README_files/figure-html/unnamed-chunk-3-1.png)<!-- -->
+![](man/figures/README-station-observations.png)<!-- -->
 
-## Interpolation
-### Usage 1
+### Example 2. Interpolate over an `sf` extent
 
-The parameter *extent* in the **adw** function is a *sf* class (sf package), and the coordinate reference system of the object is WGS1984 (EPSG: 4326).
+Pass an `sf` polygon in WGS 84 (EPSG:4326) as the `extent` argument to `adw()`.
 
 
 ```r
@@ -107,11 +142,11 @@ ggplot() +
         plot.title = element_text(hjust = 0.5, size = 11))
 ```
 
-![](README_files/figure-html/unnamed-chunk-4-1.png)<!-- -->
+![](man/figures/README-adw-sf.png)<!-- -->
 
-### Usage 2
+### Example 3. Interpolate over a `SpatVector` extent
 
-The parameter *extent* in the **adw** function is a *SpatVector* class (terra packag), and the coordinate reference system of the object is WGS1984 (EPSG: 4326).
+Pass a `terra::SpatVector` polygon in WGS 84 (EPSG:4326) as the interpolation extent.
 
 
 ```r
@@ -145,11 +180,12 @@ ggplot() +
         plot.title = element_text(hjust = 0.5, size = 11))
 ```
 
-![](README_files/figure-html/unnamed-chunk-5-1.png)<!-- -->
+![](man/figures/README-adw-spatvector.png)<!-- -->
 
-### Usage 3
+### Example 4. Interpolate over a numeric extent
 
-The parameter *extent* in the **adw** function is a extent *vector* of length 4 in the order [xmin, xmax, ymin, ymax]
+Specify the extent as a numeric vector in the order `c(xmin, xmax, ymin, ymax)`.
+The limits are in degrees.
 
 
 ```r
@@ -181,13 +217,15 @@ ggplot() +
         plot.title = element_text(hjust = 0.5, size = 11))
 ```
 
-![](README_files/figure-html/unnamed-chunk-6-1.png)<!-- -->
+![](man/figures/README-adw-bounds.png)<!-- -->
 
 
-### Usage 4
+### Example 5. Gridding station data with `points2grid()`
 
 
-The irregularly-spaced data of points are converted onto regular latitude-longitude grids by averaging all stations in grid-boxes. The parameter *extent* in the **points2grid** function is a extent *vector* of length 4 in the order [xmin, xmax, ymin, ymax], or a simple fearture object, or a SpatVect object.
+Use `points2grid()` to average station values within each grid cell. The extent
+can be a numeric vector `c(xmin, xmax, ymin, ymax)`, an `sf` polygon, or a
+`SpatVector` polygon.
 
 
 ```r
@@ -211,7 +249,7 @@ ggplot() +
                        limits = c(0, 100),
                        name = expression("\u00B0C"),
                        na.value = "white") +
-  ggtitle("Averaging all stations in grid-boxes") +
+  ggtitle("Mean station values by grid cell") +
   theme_bw() +
   theme(axis.title = element_blank(),
         legend.key.width = unit(0.5,"cm"),
@@ -219,11 +257,13 @@ ggplot() +
         plot.title = element_text(hjust = 0.5, size = 11))
 ```
 
-![](README_files/figure-html/unnamed-chunk-7-1.png)<!-- -->
+![](man/figures/README-grid-cell-means.png)<!-- -->
 
-### Area weight average
+### Example 6. Calculate an area-weighted average
 
-The large area, or hemispheric, or global averages can be calculated dependent on the area represented by the grid-point or grid-box. The weight of latitude-longitude grid-points-boxes should be the cosine of the latitude of the ith grid-point-box.
+On a regular longitude-latitude grid, cell areas vary with latitude.
+`awa()` weights each value by the cosine of the cell's center latitude.
+Remove cells with missing values before calculating the average.
 
 
 ```r
@@ -231,3 +271,27 @@ dg <- na.omit(dg)
 awa(dg$value, dg$lat)
 #> [1] 26.21314
 ```
+
+### Example 7. Interpolate with pre-matched weather stations
+
+With `adw` 0.5.0 and the suggested packages `rnaturalearth`, `rnaturalearthdata`,
+and `tibble`, generate 580 simulated observations at one time. The simulator
+returns a land grid with monthly correlation decay distances and a list of
+candidate stations for each grid point. This example uses a tibble for the grid.
+
+```r
+library(adw)
+
+simulated <- adw_paper_data_simulate(seed = 90421)
+grd_stn <- tibble::as_tibble(simulated$grd_stn)
+observations <- simulated$dd[c("ID", "value")]
+month <- as.integer(format(simulated$dd$time[1], "%m", tz = "UTC"))
+
+fit_r <- adw_paper_r(grd_stn, observations, month = month)
+fit_rcpp <- adw_paper_rcpp(grd_stn, observations, month = month)
+
+head(fit_r)
+all.equal(fit_r, fit_rcpp)
+```
+
+For the station and interpolation maps, see the [full vignette](vignettes/Introduction.Rmd).

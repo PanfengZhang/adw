@@ -2,41 +2,38 @@
 % Please edit documentation in R/adw.R
 \name{adw}
 \alias{adw}
-\title{Angular Distance Weighting Interpolation.}
+\title{Angular distance weighting interpolation}
 \usage{
 adw(ds, extent, gridsize = 5, cdd = 1000, m = 4, nmin = 3, nmax = 10)
 }
 \arguments{
-\item{ds}{a input dataframe which contains the column names of lon, lat, value.}
+\item{ds}{A data frame with columns \code{lon}, \code{lat}, and \code{value}.}
 
-\item{extent}{a extent numeric vector (latitude and longitude) of length 4 in
-the order c(xmin, xmax, ymin, ymax), or a polygon object with class 'sf'
-(package 'sf'),  or a polygon object with class 'SpatVector' (package 'terra').
-Assume that the coordinate reference system is WGS1984 (EPSG: 4326).}
+\item{extent}{Numeric bounds in degrees, supplied as
+\code{c(xmin, xmax, ymin, ymax)}, or an \code{sf} or \code{terra::SpatVector} polygon in
+WGS 84 (EPSG:4326).}
 
-\item{gridsize}{the grid size, i.e. the grid resolution. units: degree.}
+\item{gridsize}{Grid spacing in degrees.}
 
-\item{cdd}{correlation decay distance, i.e. the maximum search radius.
-unit: kilometer. default value: 1000km.}
+\item{cdd}{Correlation decay distance and maximum search radius in
+kilometers. Defaults to 1,000 km.}
 
-\item{m}{is used to adjust the weighting function further, higher values of m
-increase the rate at which the weight decays with distance. default value 4.}
+\item{m}{Distance decay exponent. Larger values give less weight to
+distant stations. Defaults to 4.}
 
-\item{nmin}{the minimum number of observation points required to interpolate
-a grid within the search radius (i.e. cdd); if the number of stations within
-the search ridius (cdd) is less than nmin, a missing value will be generated
-to fill this grid. default value 3.}
+\item{nmin}{Minimum number of stations required within the search radius.
+A grid point receives a missing value if too few stations are available.
+Defaults to 3.}
 
-\item{nmax}{The number of nearest points within the search radius to use for
-interpolation. default value 10.}
+\item{nmax}{Maximum number of nearest stations to use for interpolation.
+Defaults to 10.}
 }
 \value{
-a regular latitude-longitude dataframe grid (interpoled values).
+A data frame with grid coordinates and interpolated values.
 }
 \description{
-The irregularly-spaced data are interpolated onto regular latitude-longitude
-grids by weighting each station according to its distance and angle from the
-center of a search radius.
+Interpolate irregularly spaced observations onto a regular
+longitude-latitude grid using angular distance weighting.
 }
 \examples{
 set.seed(2)
@@ -50,12 +47,12 @@ grd <- adw(dd, extent = c(110, 117, 31, 37), gridsize = 0.5, cdd = 500)
 head(grd)
 
 # example 2
-hmap <- cnmap::getMap(code = "410000") |> sf::st_make_valid() # return a 'sf' object.
+hmap <- cnmap::getMap(code = "410000") |> sf::st_make_valid() # Returns an sf object.
 grd <- adw(dd, extent = hmap, gridsize = 0.5, cdd = 500)
 head(grd)
 
 # example 3
-hmap <- cnmap::getMap(code = "410000", returnClass = "sv") # return a 'SpatVector' object.
+hmap <- cnmap::getMap(code = "410000", returnClass = "sv") # Returns a SpatVector object.
 grd <- adw(dd, extent = hmap, gridsize = 0.5, cdd = 500)
 head(grd)
 }

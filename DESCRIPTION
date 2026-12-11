@@ -1,6 +1,6 @@
 Package: adw
 Title: Angular Distance Weighting Interpolation
-Version: 0.4.2
+Version: 0.5.0
 Authors@R: 
     c(person(given = "Panfeng", 
              family = "Zhang", 
@@ -20,19 +20,28 @@ Authors@R:
              family = "Zheng",
              role = "ctb"))
 Maintainer: Panfeng Zhang <zhangpf08@163.com>
-Description: The irregularly-spaced data are interpolated onto regular latitude-longitude grids by weighting each station according to its distance and angle from the center of a search radius. In addition to this, we also provide a simple way (Jones and Hulme, 1996) to grid the irregularly-spaced data points onto regular latitude-longitude grids by averaging all stations in grid-boxes. This study was supported by the National Natural Science Foundation of China (NSFC, Grant No. 42205177).
+Description: Interpolates irregularly spaced station observations onto regular
+    longitude-latitude grids using angular distance weighting. The weights
+    account for the distances and angular separation of stations around each
+    grid point. The package also averages observations within grid cells (Jones
+    and Hulme, 1996) and calculates area-weighted means. A simulation function
+    provides reproducible examples with pre-matched stations and monthly search
+    radii. This work was supported by the National Natural Science Foundation
+    of China (NSFC, Grant No. 42205177).
 URL: https://github.com/PanfengZhang/adw
 BugReports: https://github.com/PanfengZhang/adw/issues
 Depends: R (>= 4.3.0)
-Imports: methods, sf, terra, cnmap
+Imports: methods, sf, terra, cnmap, Rcpp, stats, utils
+LinkingTo: Rcpp
 License: GPL-3
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
-RoxygenNote: 7.3.3
-LazyData: true
 Suggests: 
     knitr,
     rmarkdown,
     ggplot2, 
-    tibble
+    tibble,
+    rnaturalearth,
+    rnaturalearthdata
 VignetteBuilder: knitr
+Config/roxygen2/version: 8.1.0

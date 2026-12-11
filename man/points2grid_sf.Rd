@@ -2,24 +2,23 @@
 % Please edit documentation in R/adw.R
 \name{points2grid_sf}
 \alias{points2grid_sf}
-\title{Points were to converted grids using a local gridding method.}
+\title{Grid station observations by cell averaging}
 \usage{
 points2grid_sf(dd, extent, gridsize = 5)
 }
 \arguments{
-\item{dd}{a input dataframe which contains the column names of lon, lat, value.}
+\item{dd}{A data frame with columns \code{lon}, \code{lat}, and \code{value}.}
 
-\item{extent}{a polygon object of simple feature (come from package 'sf').
-Assume that the coordinate reference system is WGS1984 (EPSG: 4326).}
+\item{extent}{An \code{sf} polygon in WGS 84 (EPSG:4326).}
 
-\item{gridsize}{the grid size, i.e. the grid resolution. units: degree.}
+\item{gridsize}{Grid spacing in degrees.}
 }
 \value{
-a regular latitude-longitude dataframe grid (grid values).
+A data frame with grid coordinates and cell means.
 }
 \description{
-the irregularly-spaced data of points are converted onto regular
-latitude-longitude grids by averaging all stations in grid-boxes.
+Average station values within cells of a regular
+longitude-latitude grid.
 }
 \examples{
 # set.seed(2)

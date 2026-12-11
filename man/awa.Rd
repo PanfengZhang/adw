@@ -2,24 +2,21 @@
 % Please edit documentation in R/adw.R
 \name{awa}
 \alias{awa}
-\title{Area weighted average.}
+\title{Area-weighted average of gridded values}
 \usage{
 awa(dat, lat)
 }
 \arguments{
-\item{dat}{a numeric vector of grid data. The missing values are not allowed.}
+\item{dat}{A numeric vector of non-missing grid values.}
 
-\item{lat}{a latitude numeric vector of grid data. The cosine of latitude is
-used as the weight coefficient.}
+\item{lat}{A numeric vector of grid cell center latitudes in degrees.}
 }
 \value{
-a scalar value, i.e the value of area weighted average.
+A single numeric area-weighted mean.
 }
 \description{
-The large area, or hemispheric, or global averages can be calculated
-dependent on the area represented by the grid-point or grid-box. The weight of
-latitude-longitude grid-points-boxes should be the cosine of the latitude of
-the ith grid-point-box.
+Calculate an area-weighted mean on a regular longitude-latitude
+grid using the cosine of each cell center's latitude as its weight.
 }
 \examples{
 # set.seed(2)

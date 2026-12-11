@@ -2,26 +2,25 @@
 % Please edit documentation in R/adw.R
 \name{points2grid}
 \alias{points2grid}
-\title{Points were to converted grids using a local gridding method.}
+\title{Grid station observations by cell averaging}
 \usage{
 points2grid(dd, extent, gridsize = 0.5)
 }
 \arguments{
-\item{dd}{a input dataframe which contains the column names of lon, lat, value.}
+\item{dd}{A data frame with columns \code{lon}, \code{lat}, and \code{value}.}
 
-\item{extent}{a extent numeric vector (latitude and longitude) of length 4 in
-the order c(xmin, xmax, ymin, ymax), or a polygon object with class 'sf'
-(package 'sf'),  or a polygon object with class 'SpatVector' (package 'terra').
-Assume that the coordinate reference system is WGS1984 (EPSG: 4326).}
+\item{extent}{Numeric bounds in degrees, supplied as
+\code{c(xmin, xmax, ymin, ymax)}, or an \code{sf} or \code{terra::SpatVector} polygon in
+WGS 84 (EPSG:4326).}
 
-\item{gridsize}{the grid size, i.e. the grid resolution. units: degree.}
+\item{gridsize}{Grid spacing in degrees.}
 }
 \value{
-a regular latitude-longitude dataframe grid (grid values).
+A data frame with grid coordinates and cell means.
 }
 \description{
-the irregularly-spaced data of points are converted onto regular
-latitude-longitude grids by averaging all stations in grid-boxes.
+Average station values within cells of a regular
+longitude-latitude grid.
 }
 \examples{
 # set.seed(2)
