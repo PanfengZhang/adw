@@ -9,7 +9,7 @@ awa(dat, lat)
 \arguments{
 \item{dat}{A numeric vector of non-missing grid values.}
 
-\item{lat}{A numeric vector of grid cell center latitudes in degrees.}
+\item{lat}{Grid cell center latitudes in degrees, one per value in \code{dat}.}
 }
 \value{
 A single numeric area-weighted mean.
@@ -19,13 +19,13 @@ Calculate an area-weighted mean on a regular longitude-latitude
 grid using the cosine of each cell center's latitude as its weight.
 }
 \examples{
-# set.seed(2)
-# dd <- data.frame(lon = runif(100, min = 110, max = 117),
-#                  lat = runif(100, min = 31, max = 37),
-#                  value = runif(100, min = -10, max = 10))
-# grd <- points2grid(dd, extent = c(110, 117, 31, 37), gridsize = 0.5)
-# grd <- na.omit(grd)
-# awa(grd$value, grd$lat) # area weighted average
+set.seed(2)
+dd <- data.frame(lon = runif(100, min = 110, max = 117),
+                 lat = runif(100, min = 31, max = 37),
+                 value = runif(100, min = -10, max = 10))
+grd <- points2grid(dd, extent = c(110, 117, 31, 37), gridsize = 0.5)
+grd <- na.omit(grd)
+awa(grd$value, grd$lat) # area weighted average
 }
 \references{
 Jones, P. D., and M. Hulme, 1996: Calculating regional climatic time series for temperature and precipitation: Methods and illustrations. Int. J. Climatol., 16, 361–377, https://doi.org/10.1002/(SICI)1097-0088(199604)16:4<361::AID-JOC53>3.0.CO;2-F.

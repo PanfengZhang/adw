@@ -3,11 +3,23 @@
 * Added `adw_paper_r()` and `adw_paper_rcpp()` for angular distance weighting
   on grids with pre-matched stations and month-specific search radii. Both
   functions return interpolated values and station counts.
+* Added `adw_paper_r_revised()` and `adw_paper_rcpp_revised()`. Both use
+  the four-quadrant station selection scheme proposed by Prof. Xiaolan L. Wang.
+  By default they scan the full candidate list and report counts by quadrant.
 * Added `adw_paper_data_simulate()` to generate land stations, observations, and
-  pre-matched interpolation grids with monthly CDD values. The vignette uses
-  a fixed seed to generate an example and map both interpolation results.
+  pre-matched interpolation grids with monthly CDD values.
+* Updated the tutorial to compare and map both station selection methods
+  using the same simulated observations and a fixed random seed.
 * Added duplicate station ID checks to the pre-matched interpolation functions.
 * Corrected a rounding error in great-circle distances near antipodal points.
+* Fixed single-station interpolation with `nmin = 1` and excluded non-finite
+  station records in `adw()`. The three extent types now share these rules.
+* Added checks for mismatched values and latitudes in `awa()`.
+* Fixed missing and double-counted stations on decimal grid lines in
+  `points2grid()`. Both `adw()` and `points2grid()` now check station
+  columns, grid spacing and bounds.
+* Moved `cnmap` to Suggests. The Henan examples use it to retrieve the
+  provincial boundary.
 
 # adw 0.4.2
 

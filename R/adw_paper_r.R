@@ -97,6 +97,8 @@ adw_paper_r <- function(grd_stn, dd, month = 1, m = 4, nmin = 3, nmax = 10,
   result
 }
 
+# Validate and standardize inputs for the R and Rcpp interpolators.
+# Keep candidate stations in distance order and pair observation IDs with finite values.
 prepare_adw_paper <- function(grd_stn, dd, month, m, nmin, nmax, candidate_limit) {
   if (!adw_paper_integer(month, 1, 12)) {
     stop("`month` must be an integer from 1 to 12.", call. = FALSE)
@@ -112,6 +114,7 @@ prepare_adw_paper <- function(grd_stn, dd, month, m, nmin, nmax, candidate_limit
     stop("`candidate_limit` must be a positive integer.", call. = FALSE)
   }
 
+  # Select the correlation decay distance (CDD) column for the requested month.
   cdd_column <- paste0("cdd_month", as.integer(month))
   adw_paper_columns(grd_stn, c("lon", "lat", cdd_column), "grd_stn", "stn")
   if (!is.list(grd_stn[["stn"]]) || is.data.frame(grd_stn[["stn"]]) ||
@@ -135,6 +138,7 @@ prepare_adw_paper <- function(grd_stn, dd, month, m, nmin, nmax, candidate_limit
     label <- paste0("grd_stn$stn[[", j, "]]")
     station <- stations[[j]]
     adw_paper_columns(station, c("lon", "lat", "distance"), label, "ID")
+    # Apply the candidate limit before filtering, using the original row order.
     prefix <- seq_len(min(nrow(station), candidate_limit))
     distance <- station[["distance"]][prefix]
     finite_distance <- distance[is.finite(distance)]
@@ -164,11 +168,14 @@ prepare_adw_paper <- function(grd_stn, dd, month, m, nmin, nmax, candidate_limit
        cdd = cdd, stn = prepared, id = id[usable], value = dd[["value"]][usable])
 }
 
+# Check that a parameter is a single finite whole number within inclusive bounds.
 adw_paper_integer <- function(x, lower, upper = .Machine$integer.max) {
   is.numeric(x) && length(x) == 1L && is.finite(x) &&
     x >= lower && x <= upper && x == floor(x)
 }
 
+# Check required columns in a data frame or tibble.
+# Columns listed in numeric_columns must be one-dimensional numeric vectors.
 adw_paper_columns <- function(data, numeric_columns, label, other_column) {
   columns <- c(numeric_columns, other_column)
   if (!is.data.frame(data) || !all(columns %in% names(data))) {
@@ -183,6 +190,8 @@ adw_paper_columns <- function(data, numeric_columns, label, other_column) {
   }
 }
 
+# Convert station IDs to UTF-8 character vectors for matching across tables.
+# Subset to the requested rows when supplied and treat non-finite numeric IDs as missing.
 adw_paper_ids <- function(x, label, rows = NULL) {
   if (!is.null(dim(x)) || !(is.character(x) || is.factor(x) || is.numeric(x))) {
     stop(label, "$ID must be a character, factor, or numeric vector.",

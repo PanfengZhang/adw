@@ -1,17 +1,18 @@
 ---
-title: "adw"
+title: "Spatial interpolation and gridding with adw"
 author: "Panfeng Zhang"
 date: "`r Sys.Date()`"
 output: 
   html_document:
     highlight: textmate
-    keep_md: true
+    keep_md: false
     number_sections: no
     theme: united
     toc: yes
+    toc_depth: 4
     toc_float: yes
 vignette: >
-  %\VignetteIndexEntry{adw: Angular Distance Weighting Interpolation}
+  %\VignetteIndexEntry{Spatial interpolation and gridding with adw}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
@@ -19,177 +20,389 @@ vignette: >
 ```{r, include = FALSE, message=FALSE}
 knitr::opts_chunk$set(
   collapse = TRUE,
-  comment = "#>"
+  comment = "#>", message = FALSE, fig.width = 7.5, fig.height = 5.9,
+  fig.align = "center", dpi = 144, fig.retina = 1, out.width = "100%"
 )
 ```
 
 
-## Angular Distance Weighting Interpolation
+## Overview {#angular-distance-weighting-interpolation}
 
-The irregularly-spaced data are interpolated onto regular latitude-longitude grids by weighting each station according to its distance and angle from the center of a search radius.
+The `adw` package interpolates irregularly spaced station observations onto
+regular longitude-latitude grids using angular distance weighting. Each
+interpolated value depends on the distances to nearby stations and the angular
+separation between those stations as seen from the grid point.
 
-In addition to this, we also provide a simple way (Jones and Hulme, 1996) to grid the irregularly-spaced data points onto regular latitude-longitude grids by averaging all stations in grid-boxes.
+Use `points2grid()` to average station observations within grid cells
+(Jones and Hulme, 1996), and `awa()` to calculate area-weighted averages of
+gridded values.
 
 This study was supported by the National Natural Science Foundation of China (NSFC, Grant No. 42205177).
 
-## Reference
+## Citation
 
-Caesar, J., L. Alexander, and R. Vose, 2006: Large-scale changes in observed daily maximum and minimum temperatures: Creation and analysis of a new gridded data set. Journal of Geophysical Research, 111, <https://doi.org/10.1029/2005JD006280>.
+If you use `adw` in your research, please cite the version of the package you
+used. This R command prints the citation for the installed version.
 
-Jones, P. D., and M. Hulme, 1996: Calculating regional climatic time series for temperature and precipitation: Methods and illustrations. Int. J. Climatol., 16, 361–377, <https://doi.org/10.1002/(SICI)1097-0088(199604)16:4&lt;361::AID-JOC53&gt;3.0.CO;2-F>.
+```r
+citation("adw")
+```
+
+We used `adw_paper_r_revised()` and `adw_paper_rcpp_revised()` for the
+interpolation described in the following manuscript. [Example 8](#daily-quadrants)
+illustrates their use with simulated observations.
+
+> Panfeng Zhang, Guoyu Ren, Xiaolan L. Wang, Yun Qin, Yuyu Ren, Xiubao Sun,
+> Guowei Yang, Jiajun He, Xiang Zheng, Siqi Zhang, and Chenchen Ren.
+> *A global gridded dataset of daily surface air temperature over land since 1900*.
+> Unpublished manuscript.
+
+When a public version of the manuscript is available, please cite that version
+alongside the package if you refer to the associated dataset.
+
+## References {#reference}
+
+Caesar, J., Alexander, L., and Vose, R. (2006). Large-scale changes in observed
+daily maximum and minimum temperatures: Creation and analysis of a new gridded
+data set. *Journal of Geophysical Research*, 111.
+<https://doi.org/10.1029/2005JD006280>
+
+Jones, P. D., and Hulme, M. (1996). Calculating regional climatic time series
+for temperature and precipitation: Methods and illustrations. *International
+Journal of Climatology*, 16(4), 361–377.
+<https://doi.org/10.1002/(SICI)1097-0088(199604)16:4%3C361::AID-JOC53%3E3.0.CO;2-F>
 
 
 ## Installation
 
-Install the latest CRAN release via command:
+To install the latest CRAN release, run the following command.
+
 ```{r,eval=FALSE}
 install.packages("adw")
 ```
 
-## Generating data and plot scatter
+Use `adw` version 0.5.0 or later for Examples 7 and 8. The maps in
+Examples 1–5 use `cnmap` for the Henan boundary. To install the optional
+packages for the full tutorial, run the following command.
 
-```{r, message=FALSE}
-library(sf)
-library(ggplot2)
+```{r, eval=FALSE}
+install.packages(c("cnmap", "ggplot2", "tibble", "rnaturalearth", "rnaturalearthdata"))
+```
+
+## Examples {#interpolation}
+
+All station observations below are simulated. Examples 1–6 use temperatures
+around Henan, China. [Example 7](#interpolation-with-pre-matched-weather-stations)
+and [Example 8](#daily-quadrants) estimate the same daily temperature
+anomalies on a global land grid. Example 7 selects the nearest stations
+overall. Example 8 selects the nearest stations in each quadrant.
+
+### Example 1. Simulate and plot station observations {#generating-data-and-plot-scatter}
+
+Stations outside the provincial boundary can still contribute to estimates
+inside it. The map shows all 100 stations. The same temperature scale is used
+for the station observations, interpolated values and grid cell means.
+The `cnmap` package retrieves Henan's boundary using the provincial code
+`410000`. The calls to `getMap()` in Examples 1 and 3 require an internet
+connection.
+
+```{r station-observations, fig.alt="Simulated temperatures at 100 stations in and around Henan, China."}
 library(adw)
+library(ggplot2)
+library(sf)
 library(cnmap)
 
 set.seed(1)
-tavg <- data.frame(lon = runif(100, min = 110, max = 117),
-                   lat = runif(100, min = 31, max = 37),
-                   value = runif(100, min = 20, max = 35))
+tavg <- data.frame(lon = runif(100, 110, 117),
+                   lat = runif(100, 31, 37),
+                   value = runif(100, 20, 35))
+hmap_sf <- getMap(code = "410000", returnClass = "sf") |> st_make_valid()
 
-hmap <- getMap(name = "河南省", returnClass = "sf")
-ggplot() +
-  geom_point(data = tavg, aes(x = lon, y = lat, colour = value), 
-             pch = 17, size = 2.5) +
-  geom_sf(data = st_cast(hmap, 'MULTILINESTRING')) +
-  scale_colour_fermenter(palette = "YlOrRd",
-                         direction = 1,
-                         breaks = seq(from = 25, to = 32, by = 1),
-                         limits = c(0, 100),
-                         name = expression("\u00B0C")) +
-  ggtitle("The irregularly-spaced data") +
-  theme_bw() +
-  theme(axis.title = element_blank(),
-        legend.key.width = unit(0.5,"cm"),
-        legend.key.height = unit(1.5, "cm"),
-        plot.title = element_text(hjust = 0.5, size = 11))
+map_style <- theme_minimal(base_size = 12) +
+  theme(axis.title = element_blank(), legend.position = "bottom",
+        legend.title.position = "bottom", legend.title = element_text(hjust = 0.5),
+        plot.title = element_text(face = "bold", colour = "#19364B"),
+        plot.subtitle = element_text(colour = "#405A6B", margin = margin(b = 9)),
+        panel.grid.major = element_line(colour = "#DEE6EA", linewidth = 0.3),
+        panel.background = element_rect(fill = "#F6F9FA", colour = NA),
+        plot.background = element_rect(fill = "white", colour = NA),
+        plot.margin = margin(10, 14, 8, 10))
+temperature_scale <- function(scale) {
+  scale(palette = "YlOrRd", direction = 1, breaks = 25:32,
+        limits = c(20, 35), na.value = "white", name = "Temperature (\u00B0C)",
+        guide = guide_coloursteps(show.limits = TRUE,
+                                  theme = theme(legend.key.width = grid::unit(8, "cm"))))
+}
+border <- geom_sf(data = hmap_sf, fill = NA, colour = "#263D4B", linewidth = 0.45)
+ggplot() + border +
+  geom_point(data = tavg, aes(lon, lat, colour = value), shape = 17, size = 3) +
+  temperature_scale(scale_colour_fermenter) + map_style +
+  labs(title = "Station temperatures", subtitle = "Henan and surrounding areas  |  100 simulated stations")
 ```
 
-## Interpolation
-### Usage 1
+### Example 2. Interpolate over an `sf` extent {#usage-1}
 
-The parameter *extent* in the **adw** function is a *sf* class (sf package), and the coordinate reference system of the object is WGS1984 (EPSG: 4326).
+Pass a WGS 84 polygon (EPSG:4326) to `adw()`. Only grid centers inside the
+polygon are retained. The correlation decay distance (CDD) sets the search
+radius in kilometers. The default rule selects the nearest 3 to 10 stations.
 
-```{r}
-library(adw)
-hmap_sf <- getMap(name = "河南省", returnClass = "sf") |> st_make_valid()
-dg <- adw(tavg, extent = hmap_sf, gridsize = 0.1, cdd = 400)
-head(dg)
-ggplot() +
-  geom_tile(data = dg, aes(x = lon, y = lat, fill = value)) +
-  geom_sf(data = st_cast(hmap_sf, 'MULTILINESTRING')) +
-  scale_fill_fermenter(palette = "YlOrRd",
-                       direction = 1,
-                       breaks = seq(from = 25, to = 32, by = 1),
-                       limits = c(0, 100),
-                       name = expression("\u00B0C"),
-                       na.value = "white") +
-  ggtitle("Angular distance weighting interpolation") +
-  theme_bw() +
-  theme(axis.title = element_blank(),
-        legend.key.width = unit(0.5,"cm"),
-        legend.key.height = unit(1.5, "cm"),
-        plot.title = element_text(hjust = 0.5, size = 11))
+```{r adw-sf, fig.alt="ADW estimates at grid centers within the Henan boundary."}
+sf_fit <- adw(tavg, extent = hmap_sf, gridsize = 0.1, cdd = 400)
+head(sf_fit)
+
+plot_grid <- function(data, title, subtitle) {
+  ggplot() +
+    geom_tile(data = data, aes(lon, lat, fill = value)) +
+    border + temperature_scale(scale_fill_fermenter) + map_style +
+    labs(title = title, subtitle = subtitle)
+}
+plot_grid(sf_fit, "Temperature inside Henan", "ADW  |  0.1-degree grid  |  400 km search radius")
 ```
 
-### Usage 2
+### Example 3. Interpolate over a `SpatVector` extent {#usage-2}
 
-The parameter *extent* in the **adw** function is a *SpatVector* class (terra packag), and the coordinate reference system of the object is WGS1984 (EPSG: 4326).
+Use `getMap()` to retrieve the same boundary as a `terra::SpatVector`. Compare the matched
+grid centers numerically. Polygon engines may classify points on a boundary
+differently, so the comparison also reports the number of shared centers.
 
-```{r}
-library(adw)
+```{r adw-spatvector}
 library(terra)
-hmap_sv <- getMap(name = "河南省", returnClass = "sv")
-dg <- adw(tavg, extent = hmap_sv, gridsize = 0.1, cdd = 400)
-head(dg)
-ggplot() +
-  geom_tile(data = dg, aes(x = lon, y = lat, fill = value)) +
-  geom_sf(data = st_cast(hmap_sf, 'MULTILINESTRING')) +
-  scale_fill_fermenter(palette = "YlOrRd",
-                       direction = 1,
-                       breaks = seq(from = 25, to = 32, by = 1),
-                       limits = c(0, 100),
-                       name = expression("\u00B0C"),
-                       na.value = "white") +
-  ggtitle("Angular distance weighting interpolation") +
-  theme_bw() +
-  theme(axis.title = element_blank(),
-        legend.key.width = unit(0.5,"cm"),
-        legend.key.height = unit(1.5, "cm"),
-        plot.title = element_text(hjust = 0.5, size = 11))
+
+hmap_sv <- getMap(code = "410000", returnClass = "sv")
+sv_fit <- adw(tavg, extent = hmap_sv, gridsize = 0.1, cdd = 400)
+shared <- merge(sf_fit, sv_fit, by = c("lon", "lat"))
+c(sf = nrow(sf_fit), SpatVector = nrow(sv_fit), shared = nrow(shared))
+all.equal(shared$value.x, shared$value.y)
 ```
 
-### Usage 3
+### Example 4. Interpolate over a numeric extent {#usage-3}
 
-The parameter *extent* in the **adw** function is a extent *vector* of length 4 in the order [xmin, xmax, ymin, ymax]
+Specify `c(xmin, xmax, ymin, ymax)` in degrees. The provincial outline is
+shown for context. The estimates now cover the entire rectangle.
 
-```{r}
+```{r adw-bounds, fig.alt="Temperature estimates covering a rectangular grid around Henan."}
+bounds <- c(110, 117, 31, 37)
+rectangle <- adw(tavg, extent = bounds, gridsize = 0.1, cdd = 400)
+plot_grid(rectangle, "Temperature across the full rectangle",
+          "ADW  |  0.1-degree grid  |  400 km search radius")
+```
+
+### Example 5. Gridding station data with `points2grid()` {#usage-4}
+
+`points2grid()` averages observations within each cell. It accepts numeric,
+`sf` and `SpatVector` extents. A station on a cell's western or southern
+edge belongs to that cell. White cells have no observations.
+
+```{r grid-cell-means, fig.alt="Half-degree cell averages with unobserved cells in white."}
+cells <- points2grid(tavg, extent = bounds, gridsize = 0.5)
+plot_grid(cells, "Mean temperature by grid cell",
+          "0.5-degree grid  |  White cells have no observations")
+```
+
+### Example 6. Calculate an area-weighted average {#area-weight-average}
+
+Cell area decreases with latitude on a regular longitude-latitude grid.
+`awa()` weights each cell by the cosine of its center latitude. This mean
+describes only cells with observations.
+
+```{r area-mean}
+observed <- cells[is.finite(cells$value), ]
+awa(observed$value, observed$lat)
+```
+
+### Example 7. Global ADW with the nearest stations {#interpolation-with-pre-matched-weather-stations}
+
+#### 7.1 Prepare the candidate stations
+
+For repeated daily interpolation, calculate the distances once. In a
+Tmax and Tmin analysis, use the largest of the 24 monthly CDDs at each grid
+point to pre-match every station within that radius. Sort each table by
+increasing distance. On each day, pass the grid for the temperature variable
+being interpolated, the corresponding month and a single day's observations.
+
+This example simulates one variable. Setting `n_candidates = 648` initially
+includes all 648 stations. We then retain the stations within each grid
+point's maximum CDD across the 12 months. The daily selection can therefore
+reach any eligible station, even if closer stations have missing observations.
+
+```{r paper-inputs}
 library(adw)
-interpExtent <- c(110.36, 116.65, 31.38, 36.37) # [xmin, xmax, ymin, ymax]
-dg <- adw(tavg, extent = interpExtent, gridsize = 0.1, cdd = 400)
-head(dg)
-ggplot() +
-  geom_tile(data = dg, aes(x = lon, y = lat, fill = value)) +
-  geom_sf(data = st_cast(hmap_sf, 'MULTILINESTRING')) +
-  scale_fill_fermenter(palette = "YlOrRd",
-                       direction = 1,
-                       breaks = seq(from = 25, to = 32, by = 1),
-                       limits = c(0, 100),
-                       name = expression("\u00B0C"),
-                       na.value = "white") +
-  ggtitle("Angular distance weighting interpolation") +
-  theme_bw() +
-  theme(axis.title = element_blank(),
-        legend.key.width = unit(0.5,"cm"),
-        legend.key.height = unit(1.5, "cm"),
-        plot.title = element_text(hjust = 0.5, size = 11))
+library(ggplot2)
+library(sf)
+
+simulated <- adw_paper_data_simulate(n_stations = 648, n_observations = 580,
+                                     n_candidates = 648, seed = 90421)
+grd_stn <- tibble::as_tibble(simulated$grd_stn)
+max_cdd <- do.call(pmax, grd_stn[paste0("cdd_month", 1:12)])
+grd_stn$stn <- Map(function(s, radius) {
+  s[s$distance < radius, ]
+}, grd_stn$stn, max_cdd)
+
+dd <- simulated$dd
+observations <- dd[c("ID", "value")]
+time <- unique(dd$time)
+month <- as.integer(format(time, "%m", tz = "UTC"))
+time_label <- format(time, "%Y-%m-%d %H:%M UTC", tz = "UTC")
+head(grd_stn[c("lon", "lat", "cdd_month1")])
+head(grd_stn$stn[[which.max(vapply(grd_stn$stn, nrow, integer(1)))]])
+head(dd)
 ```
 
+The grid can be a tibble or a data frame. Each entry in `stn` contains
+unique station IDs, coordinates in degrees and distances in kilometers.
+The observation table has at most one row per station ID for the selected day.
 
-### Usage 4
+#### 7.2 Plot the station distribution {#station-distribution}
 
+Join observations to station locations by ID. Grey points mark the 68
+stations without an observation. The station and interpolation maps share a
+temperature anomaly scale centered on zero. Coastlines come from Natural Earth.
 
-The irregularly-spaced data of points are converted onto regular latitude-longitude grids by averaging all stations in grid-boxes. The parameter *extent* in the **points2grid** function is a extent *vector* of length 4 in the order [xmin, xmax, ymin, ymax], or a simple fearture object, or a SpatVect object.
-
-```{r}
-library(adw)
-interpExtent <- c(110.36, 116.65, 31.38, 36.37) # [xmin, xmax, ymin, ymax]
-dg <- points2grid(tavg, extent = interpExtent, gridsize = 0.5)
-head(dg)
-ggplot() +
-  geom_tile(data = dg, aes(x = lon, y = lat, fill = value)) +
-  geom_sf(data = st_cast(hmap_sf, 'MULTILINESTRING')) +
-  scale_fill_fermenter(palette = "YlOrRd",
-                       direction = 1,
-                       breaks = seq(from = 25, to = 32, by = 1),
-                       limits = c(0, 100),
-                       name = expression("\u00B0C"),
-                       na.value = "white") +
-  ggtitle("Averaging all stations in grid-boxes") +
-  theme_bw() +
-  theme(axis.title = element_blank(),
-        legend.key.width = unit(0.5,"cm"),
-        legend.key.height = unit(1.5, "cm"),
-        plot.title = element_text(hjust = 0.5, size = 11))
+```{r paper-stations, fig.width=9, fig.height=5.9, fig.alt="Global temperature anomalies at 580 simulated stations. Grey points mark missing observations."}
+wld <- rnaturalearth::ne_coastline(scale = 110, returnclass = "sf")
+stations <- merge(simulated$stations, dd, by = "ID", all.x = TRUE)
+world <- coord_sf(crs = 4326, default_crs = 4326, xlim = c(-180, 180),
+                  ylim = c(-90, 90), expand = FALSE)
+coast <- geom_sf(data = wld, colour = "#435663", linewidth = 0.25)
+limit <- max(5, ceiling(max(abs(dd$value))))
+anomaly_scale <- scale_fill_fermenter(
+  type = "div", palette = "RdBu", direction = -1, breaks = -4:4,
+  limits = c(-limit, limit), na.value = "#A2ADB3",
+  name = "Temperature anomaly (\u00B0C)",
+  guide = guide_coloursteps(show.limits = FALSE,
+                            theme = theme(legend.key.width = grid::unit(8, "cm")))
+)
+ggplot() + coast +
+  geom_point(data = stations, aes(lon, lat, fill = value),
+             shape = 21, size = 1.9, stroke = 0.2, colour = "#35434B") +
+  anomaly_scale + world + map_style +
+  labs(title = "Station anomalies", subtitle = time_label)
 ```
 
-### Area weight average
+#### 7.3 Test the original method in R and C++ {#interpolation-in-r-and-c}
 
-The large area, or hemispheric, or global averages can be calculated dependent on the area represented by the grid-point or grid-box. The weight of latitude-longitude grid-points-boxes should be the cosine of the latitude of the ith grid-point-box.
+The original ADW method (Caesar et al., 2006) uses the nearest 3 to 10
+stations with finite observations strictly within the month's CDD. Set
+`candidate_limit` to the largest candidate table size so that both examples
+consider the same stations. Check the station counts and interpolated
+values at every grid point.
 
-```{r}
-dg <- na.omit(dg)
-awa(dg$value, dg$lat)
+```{r original-interpolate}
+full <- max(1L, vapply(grd_stn$stn, nrow, integer(1)))
+original_r <- adw_paper_r(grd_stn, observations, month = month,
+                          candidate_limit = full)
+original_cpp <- adw_paper_rcpp(grd_stn, observations, month = month,
+                                candidate_limit = full)
+
+stopifnot(identical(original_r$nstn, original_cpp$nstn),
+          isTRUE(all.equal(original_r, original_cpp, tolerance = 1e-12)))
+head(original_r[is.finite(original_r$value), ])
+```
+
+#### 7.4 Map the original ADW estimates
+
+The R and C++ results agree within numerical precision, so one map
+represents both. Use the same 5-degree grid, coastlines and color scale
+for the four-quadrant estimates in Example 8. Grey cells lack an estimate.
+
+```{r original-map, fig.width=9, fig.height=5.9, fig.alt="Global temperature anomalies using the nearest three to ten stations per land grid point."}
+plot_anomalies <- function(result, title) {
+  ggplot() +
+    geom_tile(data = result, aes(lon, lat, fill = value), width = 5, height = 5) +
+    coast + anomaly_scale + world + map_style +
+    labs(title = title, subtitle = paste(time_label, " |  Grey indicates missing estimates"))
+}
+plot_anomalies(original_r, "Original ADW with the 3 to 10 nearest stations")
+```
+
+### Example 8. Global ADW with four-quadrant station selection {#daily-quadrants}
+
+We used **`adw_paper_r_revised()` and `adw_paper_rcpp_revised()`** to
+interpolate daily temperature anomalies for the dataset described in our
+unpublished manuscript, [*A global gridded dataset of daily surface air
+temperature over land since 1900*](#citation).
+
+**Prof. Xiaolan L. Wang proposed the four-quadrant station selection scheme**
+implemented in both functions.
+
+This example uses the same 580 simulated observations, candidate tables, month and grid as in
+[Example 7](#interpolation-with-pre-matched-weather-stations). The only
+change is how stations are selected. The [station map](#station-distribution)
+applies to both examples.
+
+#### 8.1 Select up to three stations per quadrant {#quadrant-selection}
+
+Measure the [initial bearing](https://www.movable-type.co.uk/scripts/latlong.html)
+from the grid point to each station clockwise from true north. Only stations
+with a finite observation and a distance strictly less than the CDD for the
+selected month are eligible.
+
+| Quadrant | Initial bearing | Output column |
+|:---|:---|:---|
+| Northeast | 0° ≤ bearing < 90° | `nstn_NE` |
+| Southeast | 90° ≤ bearing < 180° | `nstn_SE` |
+| Southwest | 180° ≤ bearing < 270° | `nstn_SW` |
+| Northwest | 270° ≤ bearing < 360° | `nstn_NW` |
+
+The revised functions retain the nearest three eligible stations per
+quadrant, or all of them if fewer are available. The ADW angular weights
+still use the individual bearings. With identical candidate lists, CDDs
+and observations, the minimum of three stations gives both methods the
+same coverage. If any quadrant contains three stations, at least three
+are retained. Otherwise, all eligible stations are retained.
+
+#### 8.2 Test the four-quadrant method in R and C++
+
+Both revised functions scan the full pre-matched tables by default. Check
+that the R and C++ results agree, that each quadrant supplies at most three
+stations and that the four counts sum to `nstn` at every valid grid point.
+
+```{r revised-interpolate}
+revised_r <- adw_paper_r_revised(grd_stn, observations, month = month)
+revised_cpp <- adw_paper_rcpp_revised(grd_stn, observations, month = month)
+
+counts <- c("nstn_NE", "nstn_SE", "nstn_SW", "nstn_NW")
+valid <- is.finite(revised_r$value)
+used <- revised_r[valid, counts]
+stopifnot(identical(is.na(original_r$value), is.na(revised_r$value)),
+          identical(revised_r[counts], revised_cpp[counts]),
+          isTRUE(all.equal(revised_r, revised_cpp, tolerance = 1e-12)),
+          all(used >= 0 & used <= 3),
+          all(rowSums(used) == revised_r$nstn[valid]),
+          all(revised_r$nstn[valid] %in% 3:12),
+          all(is.na(revised_r[!valid, c("value", "nstn", counts)])))
+head(revised_r[valid, ])
+```
+
+A zero count means that a quadrant supplied no stations to a valid
+estimate. When fewer than three stations qualify, the estimate and all
+five counts are missing.
+
+#### 8.3 Map the four-quadrant ADW estimates
+
+Compare this map with the one in Section 7.4. Both use the same anomaly
+breaks from −4 to 4 °C, with zero at the center of the color scale.
+
+```{r revised-map, fig.width=9, fig.height=5.9, fig.alt="Global temperature anomalies estimated by four-quadrant ADW with three to twelve stations per grid point."}
+plot_anomalies(revised_r, "Four-quadrant ADW with up to 3 stations per quadrant")
+```
+
+#### 8.4 Map the number of contributing quadrants
+
+For each valid grid point, count the quadrants that contributed at least
+one station. A point can receive an estimate from just one quadrant. Even
+four occupied quadrants need not carry equal weight.
+
+```{r paper-directions, fig.width=9, fig.height=5.9, fig.alt="Map of the number of occupied quadrants at each interpolated land grid point."}
+direction_map <- revised_cpp[c("lon", "lat")]
+direction_map$directions <- factor(rowSums(revised_cpp[counts] > 0), levels = 1:4)
+ggplot() +
+  geom_tile(data = direction_map, aes(lon, lat, fill = directions), width = 5, height = 5) +
+  coast + world + map_style +
+  scale_fill_manual(values = c("#E99636", "#EACD7B", "#56ACA1", "#165777"),
+                    na.value = "#CDD4D9", drop = FALSE,
+                    name = "Contributing quadrants", na.translate = TRUE,
+                    labels = function(x) ifelse(is.na(x), "No estimate", x)) +
+  labs(title = "How many directions contribute?",
+       subtitle = "A quadrant counts once whether it contributes one, two or three stations.")
 ```

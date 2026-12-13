@@ -7,29 +7,33 @@
 points2grid_sf(dd, extent, gridsize = 5)
 }
 \arguments{
-\item{dd}{A data frame with columns \code{lon}, \code{lat}, and \code{value}.}
+\item{dd}{A data frame with numeric columns \code{lon}, \code{lat}, and \code{value}.
+Rows with non-finite coordinates or values are excluded.}
 
 \item{extent}{An \code{sf} polygon in WGS 84 (EPSG:4326).}
 
-\item{gridsize}{Grid spacing in degrees.}
+\item{gridsize}{Positive grid spacing in degrees.}
 }
 \value{
 A data frame with grid coordinates and cell means.
+Cells with no usable observations have a mean of \code{NaN}.
 }
 \description{
 Average station values within cells of a regular
 longitude-latitude grid.
+Include the western and southern edges of each cell and exclude the
+eastern and northern edges.
 }
 \examples{
-# set.seed(2)
-# dd <- data.frame(lon = runif(100, min = 110, max = 117),
-#                  lat = runif(100, min = 31, max = 37),
-#                  value = runif(100, min = -10, max = 10))
-# head(dd)
-# # example
-# hmap <- cnmap::getMap(code = 410000) |> sf::st_make_valid()
-# grd <- points2grid_sf(dd, extent = hmap, gridsize = 0.5)
-# head(grd)
+set.seed(2)
+dd <- data.frame(lon = runif(100, min = 110, max = 117),
+                 lat = runif(100, min = 31, max = 37),
+                 value = runif(100, min = -10, max = 10))
+head(dd)
+region <- "POLYGON ((110 31, 117 31, 116 37, 111 37, 110 31))"
+hmap <- sf::st_as_sf(data.frame(region), wkt = "region", crs = 4326)
+grd <- points2grid_sf(dd, extent = hmap, gridsize = 0.5)
+head(grd)
 }
 \references{
 Jones, P. D., and M. Hulme, 1996: Calculating regional climatic time series for temperature and precipitation: Methods and illustrations. Int. J. Climatol., 16, 361–377, https://doi.org/10.1002/(SICI)1097-0088(199604)16:4<361::AID-JOC53>3.0.CO;2-F.

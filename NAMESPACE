@@ -3,7 +3,9 @@
 export(adw)
 export(adw_paper_data_simulate)
 export(adw_paper_r)
+export(adw_paper_r_revised)
 export(adw_paper_rcpp)
+export(adw_paper_rcpp_revised)
 export(adw_sf)
 export(adw_sv)
 export(adw_vector)
@@ -13,7 +15,6 @@ export(points2grid_sf)
 export(points2grid_sv)
 export(points2grid_vector)
 importFrom(Rcpp,evalCpp)
-importFrom(cnmap,getMap)
 importFrom(methods,is)
 importFrom(sf,
   st_as_sf,

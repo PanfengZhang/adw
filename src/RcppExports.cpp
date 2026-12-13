@@ -10,6 +10,19 @@ Rcpp::Rostream<true>&  Rcpp::Rcout = Rcpp::Rcpp_cout_get();
 Rcpp::Rostream<false>& Rcpp::Rcerr = Rcpp::Rcpp_cerr_get();
 #endif
 
+// adw_paper_cpp_revised
+DataFrame adw_paper_cpp_revised(List inputs, double m, int nmin, int nmax);
+RcppExport SEXP _adw_adw_paper_cpp_revised(SEXP inputsSEXP, SEXP mSEXP, SEXP nminSEXP, SEXP nmaxSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::traits::input_parameter< List >::type inputs(inputsSEXP);
+    Rcpp::traits::input_parameter< double >::type m(mSEXP);
+    Rcpp::traits::input_parameter< int >::type nmin(nminSEXP);
+    Rcpp::traits::input_parameter< int >::type nmax(nmaxSEXP);
+    rcpp_result_gen = Rcpp::wrap(adw_paper_cpp_revised(inputs, m, nmin, nmax));
+    return rcpp_result_gen;
+END_RCPP
+}
 // adw_paper_cpp
 DataFrame adw_paper_cpp(List inputs, double m, int nmin, int nmax);
 RcppExport SEXP _adw_adw_paper_cpp(SEXP inputsSEXP, SEXP mSEXP, SEXP nminSEXP, SEXP nmaxSEXP) {
@@ -25,6 +38,7 @@ END_RCPP
 }
 
 static const R_CallMethodDef CallEntries[] = {
+    {"_adw_adw_paper_cpp_revised", (DL_FUNC) &_adw_adw_paper_cpp_revised, 4},
     {"_adw_adw_paper_cpp", (DL_FUNC) &_adw_adw_paper_cpp, 4},
     {NULL, NULL, 0}
 };

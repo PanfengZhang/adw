@@ -7,12 +7,13 @@
 adw_vector(ds, extent, gridsize = 5, cdd = 1000, m = 4, nmin = 3, nmax = 10)
 }
 \arguments{
-\item{ds}{A data frame with columns \code{lon}, \code{lat}, and \code{value}.}
+\item{ds}{A data frame with numeric columns \code{lon}, \code{lat}, and \code{value}.
+Rows with non-finite coordinates or values are excluded.}
 
 \item{extent}{Numeric bounds in degrees, supplied as
 \code{c(xmin, xmax, ymin, ymax)}.}
 
-\item{gridsize}{Grid spacing in degrees.}
+\item{gridsize}{Positive grid spacing in degrees.}
 
 \item{cdd}{Correlation decay distance and maximum search radius in
 kilometers. Defaults to 1,000 km.}
@@ -40,7 +41,6 @@ dd <- data.frame(lon = runif(100, min = 110, max = 117),
                  lat = runif(100, min = 31, max = 37),
                  value = runif(100, min = -10, max = 10))
 head(dd)
-# example
 grd <- adw_vector(dd, extent = c(110, 117, 31, 37), gridsize = 0.5, cdd = 500)
 head(grd)
 }
