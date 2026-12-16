@@ -32,19 +32,22 @@ and select stations again as availability changes.
 
 ## Installation
 
-**GitHub · 0.5.1** includes the performance improvements and the new
-`check` argument. Install the tagged release with the `remotes` package
-and a C++ toolchain such as Rtools on Windows.
+**GitHub.** Use `pak` to install the latest version from the default branch,
+including the performance improvements and the `check` argument introduced
+in 0.5.1. Building from source requires a C++ toolchain such as Rtools on
+Windows.
 
 ```r
-remotes::install_github("PanfengZhang/adw@v0.5.1")
+if (!requireNamespace("pak", quietly = TRUE)) {
+  install.packages("pak")
+}
+pak::pak("PanfengZhang/adw")
 ```
 
-**CRAN · general use.** We recommend the CRAN distribution for users who
-prefer a stable release with full input validation. We recently submitted
-0.5.0 to CRAN and are keeping that submission unchanged to avoid another
-round of manual review in quick succession. Version 0.5.1 is available
-only on GitHub. The command below installs the version currently on CRAN.
+**CRAN.** We recommend the stable CRAN release for general use. Both
+distributions validate inputs by default. The performance improvements
+are currently available on GitHub and are planned for a future CRAN
+submission.
 
 ```r
 install.packages("adw")

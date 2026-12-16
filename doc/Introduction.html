@@ -1541,10 +1541,13 @@ illustrations. <em>International Journal of Climatology</em>, 16(4),
 <pre class="r"><code>install.packages(&quot;adw&quot;)</code></pre>
 <p>Examples 7 and 8 use functions introduced in 0.5.0. The repeated
 daily interpolation example in <a href="#daily-checks">Section 8.5</a>
-requires 0.5.1. This performance release is available on GitHub only.
-The recent CRAN submission remains at 0.5.0. To install 0.5.1 with
-<code>remotes</code> and a C++ toolchain, run the following command.</p>
-<pre class="r"><code>remotes::install_github(&quot;PanfengZhang/adw@v0.5.1&quot;)</code></pre>
+requires 0.5.1 or later. Use <code>pak</code> to install the latest version
+from GitHub. Building from source requires a C++ toolchain such as Rtools
+on Windows.</p>
+<pre class="r"><code>if (!requireNamespace(&quot;pak&quot;, quietly = TRUE)) {
+  install.packages(&quot;pak&quot;)
+}
+pak::pak(&quot;PanfengZhang/adw&quot;)</code></pre>
 <p>The maps in Examples 1–5 use <code>cnmap</code> for the Henan
 boundary. To install the optional packages for the full tutorial, run
 the following command.</p>

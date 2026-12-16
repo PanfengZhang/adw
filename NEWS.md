@@ -1,7 +1,7 @@
 # adw 0.5.1
 
-This performance release is available on GitHub only. The recent CRAN
-submission remains at 0.5.0.
+Version 0.5.1 was first released on GitHub. We plan to include these
+performance improvements in a future CRAN submission.
 
 * Added `check` as the last argument of `adw_paper_r()`, `adw_paper_rcpp()`,
   `adw_paper_r_revised()` and `adw_paper_rcpp_revised()`. The default

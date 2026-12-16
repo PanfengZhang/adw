@@ -82,13 +82,15 @@ install.packages("adw")
 ```
 
 Examples 7 and 8 use functions introduced in 0.5.0. The repeated daily
-interpolation example in [Section 8.5](#daily-checks) requires 0.5.1.
-This performance release is available on GitHub only. The recent CRAN
-submission remains at 0.5.0. To install 0.5.1 with `remotes` and a C++
-toolchain, run the following command.
+interpolation example in [Section 8.5](#daily-checks) requires 0.5.1 or
+later. Use `pak` to install the latest version from GitHub. Building
+from source requires a C++ toolchain such as Rtools on Windows.
 
 ```{r, eval=FALSE}
-remotes::install_github("PanfengZhang/adw@v0.5.1")
+if (!requireNamespace("pak", quietly = TRUE)) {
+  install.packages("pak")
+}
+pak::pak("PanfengZhang/adw")
 ```
 
 The maps in

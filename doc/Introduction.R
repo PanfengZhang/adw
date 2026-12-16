@@ -9,7 +9,10 @@ knitr::opts_chunk$set(
 # install.packages("adw")
 
 ## ----eval=FALSE---------------------------------------------------------------
-# remotes::install_github("PanfengZhang/adw@v0.5.1")
+# if (!requireNamespace("pak", quietly = TRUE)) {
+#   install.packages("pak")
+# }
+# pak::pak("PanfengZhang/adw")
 
 ## ----eval=FALSE---------------------------------------------------------------
 # install.packages(c("cnmap", "ggplot2", "tibble", "rnaturalearth", "rnaturalearthdata"))
