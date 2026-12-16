@@ -9,6 +9,9 @@ knitr::opts_chunk$set(
 # install.packages("adw")
 
 ## ----eval=FALSE---------------------------------------------------------------
+# remotes::install_github("PanfengZhang/adw@v0.5.1")
+
+## ----eval=FALSE---------------------------------------------------------------
 # install.packages(c("cnmap", "ggplot2", "tibble", "rnaturalearth", "rnaturalearthdata"))
 
 ## ----station-observations, fig.alt="Simulated temperatures at 100 stations in and around Henan, China."----
@@ -173,4 +176,19 @@ ggplot() +
                     labels = function(x) ifelse(is.na(x), "No estimate", x)) +
   labs(title = "How many directions contribute?",
        subtitle = "A quadrant counts once whether it contributes one, two or three stations.")
+
+## ----daily-checks-example-----------------------------------------------------
+second_day <- observations[rev(which(seq_len(nrow(observations)) %% 5L != 0L)), ]
+days <- list(observations, second_day)
+daily <- vector("list", length(days))
+check_grid <- TRUE
+for (i in seq_along(days)) {
+  daily[[i]] <- adw_paper_rcpp_revised(
+    grd_stn, days[[i]], month = month, check = check_grid
+  )
+  check_grid <- FALSE
+}
+reference <- adw_paper_rcpp_revised(grd_stn, second_day, month = month)
+stopifnot(identical(daily[[1]], revised_cpp), identical(daily[[2]], reference))
+vapply(daily, function(x) sum(is.finite(x$value)), integer(1))
 

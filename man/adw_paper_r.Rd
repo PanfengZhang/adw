@@ -12,7 +12,8 @@ adw_paper_r(
   m = 4,
   nmin = 3,
   nmax = 10,
-  candidate_limit = 500
+  candidate_limit = 500,
+  check = TRUE
 )
 
 adw_paper_rcpp(
@@ -22,7 +23,8 @@ adw_paper_rcpp(
   m = 4,
   nmin = 3,
   nmax = 10,
-  candidate_limit = 500
+  candidate_limit = 500,
+  check = TRUE
 )
 }
 \arguments{
@@ -49,6 +51,15 @@ of nearest usable stations to include.}
 \item{candidate_limit}{Positive integer giving the number of rows to consider
 from the start of each pre-matched station table. Non-missing station IDs
 must be unique within those rows of each table.}
+
+\item{check}{Logical, added in version 0.5.1. The default \code{TRUE} checks
+each candidate table on every call, including column types, non-negative
+distances in ascending order and unique non-missing IDs in the scanned
+rows. Set \code{FALSE} only when those rows have already passed validation.
+Recheck after changing the tables or scanning additional rows.
+Unsorted distances or duplicate IDs can give incorrect results.
+Both settings check the grid, parameters and daily observations,
+including uniqueness of non-missing IDs in \code{dd}.}
 }
 \value{
 A data frame in grid input order with numeric columns \code{lon}, \code{lat},
@@ -68,6 +79,12 @@ availability. Only stations with finite coordinates, distances strictly
 below the CDD, and finite matched observations participate. CDD must be
 finite and positive where present. With \code{nmin = 1}, a lone usable station
 contributes its observed value directly.
+
+For repeated calls on a fixed grid, use the default check on the first
+day and pass \code{check = FALSE} on subsequent days. The default scan
+covers the first 500 rows of each table. No validation state is stored.
+R matches candidate IDs in one pass across grid points. C++ reads the
+original candidate tables and looks up observations by ID for each day.
 }
 \examples{
 grd_stn <- data.frame(lon = 0, lat = 0, cdd_month1 = 100)
@@ -81,6 +98,9 @@ if (requireNamespace("tibble", quietly = TRUE)) {
 dd <- data.frame(ID = c("C", "A", "B"), value = c(20, 15, 18))
 adw_paper_r(grd_stn, dd)
 adw_paper_rcpp(grd_stn, dd)
+# A new day with the same candidate tables and a different ID order.
+next_day <- data.frame(ID = c("A", "B", "C"), value = c(16, 19, 21))
+adw_paper_rcpp(grd_stn, next_day, check = FALSE)
 }
 \references{
 Caesar, J., L. Alexander, and R. Vose, 2006: Large-scale changes

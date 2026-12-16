@@ -16,16 +16,82 @@ and reuse their distances each day.
 | Average observations within grid cells | `points2grid()` | — |
 | Calculate an area-weighted mean | `awa()` | — |
 
+## Faster daily interpolation in 0.5.1
+
+**GitHub release 0.5.1 substantially reduces the time needed to interpolate
+many days on a fixed grid.** In our test on 2,356 grid points, the
+four-quadrant C++ function took **120.6 ms** per day with full checks,
+down from **247.5 ms** in 0.5.0. After validating the station tables once,
+subsequent calls took **33.9 ms** on average.
+
+All four pre-matched functions keep the same `grd_stn` and `dd` inputs.
+The default `check = TRUE` checks the candidate tables on every call.
+For a fixed grid, [check the tables on the first day](#check-once) and use
+`check = FALSE` on later days. Both settings validate each day's observations
+and select stations again as availability changes.
+
 ## Installation
 
-For the CRAN release, run `install.packages("adw")`. To install the version
-on GitHub, run `remotes::install_github("PanfengZhang/adw")` with the
-`remotes` package installed. Building from source requires a C++ toolchain,
-such as Rtools on Windows.
+**GitHub · 0.5.1** includes the performance improvements and the new
+`check` argument. Install the tagged release with the `remotes` package
+and a C++ toolchain such as Rtools on Windows.
+
+```r
+remotes::install_github("PanfengZhang/adw@v0.5.1")
+```
+
+**CRAN · general use.** We recommend the CRAN distribution for users who
+prefer a stable release with full input validation. We recently submitted
+0.5.0 to CRAN and are keeping that submission unchanged to avoid another
+round of manual review in quick succession. Version 0.5.1 is available
+only on GitHub. The command below installs the version currently on CRAN.
+
+```r
+install.packages("adw")
+```
 
 To run all the examples, including the maps in the tutorial, install the
 optional packages with `install.packages(c("cnmap", "ggplot2", "tibble",
 "rnaturalearth", "rnaturalearthdata"))`.
+
+## Speed tests
+
+Each time is the mean elapsed time to interpolate one variable on one day
+at 2,356 grid points. The last column compares 0.5.0 with 0.5.1 after the
+candidate tables have been checked. Ratios use unrounded times.
+
+| Function | 0.5.0 | 0.5.1 · `check = TRUE` | 0.5.1 · `check = FALSE` | Speedup vs. 0.5.0 |
+|---|---:|---:|---:|---:|
+| `adw_paper_r()` | 258.1 ms | 158.8 ms | 97.5 ms | 2.65× |
+| `adw_paper_rcpp()` | 197.5 ms | 78.1 ms | 18.9 ms | 10.46× |
+| `adw_paper_r_revised()` | 490.0 ms | 295.6 ms | 231.9 ms | 2.11× |
+| `adw_paper_rcpp_revised()` | 247.5 ms | 120.6 ms | 33.9 ms | 7.31× |
+
+In a separate **eight-worker** test of `adw_paper_rcpp_revised()`, mean
+time per call per worker fell from 419.0 ms in 0.5.0 to 39.3 ms in 0.5.1
+with `check = FALSE` (10.65×). These measurements cover interpolation
+only. Reading files, preparing daily observations and writing maps add
+time. Results depend on hardware, station density and missing data.
+
+<details>
+<summary>Test design and numerical checks</summary>
+
+We used R 4.6.2 on Windows 11 x64 and eight daily observation sets. Each
+year (1900, 1940, 1980 and 2024) contributed maximum temperature on
+15 January and minimum temperature on 15 July. Each function used its
+default selection limits. We timed one process at a time, alternating
+the order across dates. For each date we averaged two runs per setting,
+using ten runs for the shorter C++ calls with `check = FALSE`. In the
+parallel test each worker handled one sample. After warm-up we averaged
+five calls per worker for 0.5.0 and 60 for 0.5.1.
+
+For every function and date, both 0.5.1 settings returned results identical
+to 0.5.0 in R's `identical()` test. A separate comparison covered all 29 days
+of February 2000 for both temperature variables. The four-quadrant C++
+estimates, total station counts and four quadrant counts matched the saved
+0.5.0 results at every grid point.
+
+</details>
 
 ## Examples
 
@@ -221,6 +287,39 @@ feb_cpp <- adw_paper_rcpp_revised(grid, feb_dd, month = 2)
 feb_cpp
 stopifnot(feb_cpp$nstn == 3L, feb_cpp$nstn_NE == 3L)
 ```
+
+<a id="check-once"></a>
+
+#### Check fixed station tables once across days and years
+
+All four functions check the candidate tables by default. When using the
+same grid for many days, check it on the first call. Version 0.5.1 lets
+subsequent calls skip repeated checks of table structure, distance order
+and candidate ID uniqueness. The R functions match IDs in one pass across
+grid points. The C++ functions read the original tables directly and build
+one lookup table for the day's observations.
+
+```r
+days <- list(dd, feb_dd)
+months <- c(1L, 2L)
+daily <- vector("list", length(days))
+check_grid <- TRUE
+for (i in seq_along(days)) {
+  daily[[i]] <- adw_paper_rcpp_revised(grid, days[[i]], month = months[i],
+                                      check = check_grid)
+  check_grid <- FALSE
+}
+stopifnot(identical(daily[[1]], revised_cpp), identical(daily[[2]], feb_cpp))
+```
+
+For nested year and day loops, initialize `check_grid` before the year
+loop in each worker. Each call with `check = TRUE` performs a full check.
+The functions do not store the grid or a validation flag between calls.
+
+Keep the default `check = TRUE` if you change the candidate tables or
+increase the scan limit beyond the rows already checked. For example,
+checking the first 500 rows with the original method does not validate
+the full tables scanned by the revised method.
 
 #### Compare the methods on a global land grid
 

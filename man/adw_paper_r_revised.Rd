@@ -13,7 +13,8 @@ adw_paper_r_revised(
   m = 4,
   nmin = 3,
   nmax = 12,
-  candidate_limit = NULL
+  candidate_limit = NULL,
+  check = TRUE
 )
 
 adw_paper_rcpp_revised(
@@ -23,7 +24,8 @@ adw_paper_rcpp_revised(
   m = 4,
   nmin = 3,
   nmax = 12,
-  candidate_limit = NULL
+  candidate_limit = NULL,
+  check = TRUE
 )
 }
 \arguments{
@@ -52,6 +54,15 @@ keeps the nearest of these stations for comparison runs.}
 For comparison runs, a positive integer restricts the scan to that many
 leading rows before filtering. Non-missing IDs must be unique within
 the scanned rows of each table.}
+
+\item{check}{Logical, added in version 0.5.1. The default \code{TRUE} checks
+each candidate table on every call, including column types, non-negative
+distances in ascending order and unique non-missing IDs in the scanned
+rows. Set \code{FALSE} only when those rows have already passed validation.
+Recheck after changing the tables or scanning additional rows.
+Unsorted distances or duplicate IDs can give incorrect results.
+Both settings check the grid, parameters and daily observations,
+including uniqueness of non-missing IDs in \code{dd}.}
 }
 \value{
 A data frame in grid order with \code{lon}, \code{lat}, the interpolated
@@ -85,6 +96,13 @@ clockwise from true north. The intervals in degrees are NE [0, 90),
 SE [90, 180), SW [180, 270) and NW [270, 360). The ADW weights use
 the original bearings of the selected stations. With the defaults,
 three available stations suffice even if all lie in one quadrant.
+
+On a fixed grid, check the full tables once before using \code{check = FALSE}.
+A previous check limited to the first 500 rows is insufficient if a
+table is longer and this call scans all rows. Each call matches the
+current observations by ID and reapplies the monthly CDD and quadrant
+quotas. The R implementation keeps eligible rows in distance order.
+The C++ implementation reads the original tables directly.
 }
 \examples{
 # One grid point with four stations to the northeast and three elsewhere.
@@ -103,7 +121,8 @@ stopifnot(jan$nstn == 5L, jan$nstn_NE == 3L, jan$nstn_SW == 0L)
 
 # February in C++. Only A to D are within 65 km. D replaces missing A.
 dd$value[1] <- NA
-feb <- adw_paper_rcpp_revised(grid, dd, month = 2)
+# January already checked the full tables. Only the observations changed.
+feb <- adw_paper_rcpp_revised(grid, dd, month = 2, check = FALSE)
 feb
 stopifnot(feb$nstn == 3L, feb$nstn_NE == 3L)
 all.equal(feb, adw_paper_r_revised(grid, dd, month = 2), tolerance = 1e-12)

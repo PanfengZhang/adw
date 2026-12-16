@@ -22,12 +22,26 @@
 #' @param candidate_limit Positive integer giving the number of rows to consider
 #'   from the start of each pre-matched station table. Non-missing station IDs
 #'   must be unique within those rows of each table.
+#' @param check Logical, added in version 0.5.1. The default `TRUE` checks
+#'   each candidate table on every call, including column types, non-negative
+#'   distances in ascending order and unique non-missing IDs in the scanned
+#'   rows. Set `FALSE` only when those rows have already passed validation.
+#'   Recheck after changing the tables or scanning additional rows.
+#'   Unsorted distances or duplicate IDs can give incorrect results.
+#'   Both settings check the grid, parameters and daily observations,
+#'   including uniqueness of non-missing IDs in `dd`.
 #'
 #' @details The candidate limit is applied before filtering by distance or
 #'   availability. Only stations with finite coordinates, distances strictly
 #'   below the CDD, and finite matched observations participate. CDD must be
 #'   finite and positive where present. With `nmin = 1`, a lone usable station
 #'   contributes its observed value directly.
+#'
+#'   For repeated calls on a fixed grid, use the default check on the first
+#'   day and pass `check = FALSE` on subsequent days. The default scan
+#'   covers the first 500 rows of each table. No validation state is stored.
+#'   R matches candidate IDs in one pass across grid points. C++ reads the
+#'   original candidate tables and looks up observations by ID for each day.
 #'
 #' @return A data frame in grid input order with numeric columns `lon`, `lat`,
 #'   and `value`, and integer column `nstn` giving the number of stations used.
@@ -50,56 +64,42 @@
 #' dd <- data.frame(ID = c("C", "A", "B"), value = c(20, 15, 18))
 #' adw_paper_r(grd_stn, dd)
 #' adw_paper_rcpp(grd_stn, dd)
+#' # A new day with the same candidate tables and a different ID order.
+#' next_day <- data.frame(ID = c("A", "B", "C"), value = c(16, 19, 21))
+#' adw_paper_rcpp(grd_stn, next_day, check = FALSE)
 #' @export
 adw_paper_r <- function(grd_stn, dd, month = 1, m = 4, nmin = 3, nmax = 10,
-                        candidate_limit = 500) {
-  inputs <- prepare_adw_paper(grd_stn, dd, month, m, nmin, nmax, candidate_limit)
-  result <- data.frame(lon = inputs$lon, lat = inputs$lat,
-                       value = rep(NA_real_, length(inputs$lon)),
-                       nstn = rep(NA_integer_, length(inputs$lon)))
-
-  # Match against the observation table once and keep each grid's offset.
-  ids_by_grid <- lapply(inputs$stn, `[[`, "id")
-  grid_offsets <- c(0, cumsum(as.double(lengths(ids_by_grid))))
-  matched_rows <- match(unlist(ids_by_grid, use.names = FALSE), inputs$id)
-
-  for (j in seq_along(inputs$lon)) {
-    cdd <- inputs$cdd[j]
-    if (is.na(cdd) || !is.finite(inputs$lon[j]) || !is.finite(inputs$lat[j])) {
+                        candidate_limit = 500, check = TRUE) {
+  inputs <- prepare_adw_paper(grd_stn, dd, month, m, nmin, nmax, candidate_limit, check)
+  value <- rep(NA_real_, length(inputs$lon))
+  nstn <- rep(NA_integer_, length(value))
+  for (j in seq_along(value)) {
+    if (is.na(inputs$cdd[j]) || !is.finite(inputs$lon[j]) || !is.finite(inputs$lat[j])) {
       next
     }
-    stations <- inputs$stn[[j]]
-    within_radius <- which(stations$distance < cdd)
-    observations <- matched_rows[grid_offsets[j] + within_radius]
-    available <- which(!is.na(observations))
+    available <- adw_available(inputs, j)
     if (length(available) < nmin) {
       next
     }
-    used <- available[seq_len(min(length(available), nmax))]
-    selected <- within_radius[used]
-    values <- inputs$value[observations[used]]
-
-    if (length(selected) == 1L) {
-      result$value[j] <- values
-    } else {
-      distances <- stations$distance[selected]
-      # A common rescaling keeps the nearest station's distance weight at one.
-      weights <- weightCal(distances - distances[1L], cdd, m,
-                           inputs$lon[j], inputs$lat[j],
-                           stations$lon[selected], stations$lat[selected])
-      # The angular correction is zero if all other distance weights underflow.
-      weights[is.nan(weights)] <- 1
-      result$value[j] <- sum(values * (weights / sum(weights)))
-    }
-    result$nstn[j] <- length(selected)
+    selected <- available[seq_len(min(length(available), nmax))]
+    station <- inputs$stn[[j]]
+    observations <- inputs$matched[inputs$offset[j] + selected]
+    value[j] <- adw_weighted_value(
+      inputs$value[observations], .subset2(station, "distance")[selected],
+      inputs$cdd[j], m, inputs$lon[j], inputs$lat[j],
+      .subset2(station, "lon")[selected], .subset2(station, "lat")[selected]
+    )
+    nstn[j] <- length(selected)
   }
-
-  result
+  data.frame(lon = inputs$lon, lat = inputs$lat, value = value, nstn = nstn)
 }
 
-# Validate and standardize inputs for the R and Rcpp interpolators.
-# Keep candidate stations in distance order and pair observation IDs with finite values.
-prepare_adw_paper <- function(grd_stn, dd, month, m, nmin, nmax, candidate_limit) {
+# The daily observations and grid-level parameters are checked in both modes.
+prepare_adw_paper <- function(grd_stn, dd, month, m, nmin, nmax, candidate_limit,
+                              check, cpp = FALSE) {
+  if (!is.logical(check) || length(check) != 1L || !is.null(dim(check)) || is.na(check)) {
+    stop("`check` must be TRUE or FALSE.", call. = FALSE)
+  }
   if (!adw_paper_integer(month, 1, 12)) {
     stop("`month` must be an integer from 1 to 12.", call. = FALSE)
   }
@@ -128,44 +128,87 @@ prepare_adw_paper <- function(grd_stn, dd, month, m, nmin, nmax, candidate_limit
 
   adw_paper_columns(dd, "value", "dd", "ID")
   id <- adw_paper_ids(dd[["ID"]], "dd")
+  if (length(id) != length(dd[["value"]])) {
+    stop("Columns in `dd` must have equal lengths.", call. = FALSE)
+  }
   if (anyDuplicated(id[!is.na(id)])) {
     stop("Each non-missing station ID in `dd` must be unique.", call. = FALSE)
   }
   usable <- !is.na(id) & is.finite(dd[["value"]])
   stations <- grd_stn[["stn"]]
-  prepared <- vector("list", length(stations))
-  for (j in seq_along(stations)) {
+  n <- length(stations)
+  if (length(grd_stn[["lon"]]) != n || length(grd_stn[["lat"]]) != n || length(cdd) != n) {
+    stop("Grid columns must have equal lengths.", call. = FALSE)
+  }
+  inputs <- list(lon = as.double(grd_stn[["lon"]]), lat = as.double(grd_stn[["lat"]]),
+                 cdd = as.double(cdd), stn = stations, id = id[usable],
+                 value = dd[["value"]][usable], candidate_limit = as.integer(candidate_limit))
+
+  # C++ reads the original tables directly. Only non-character IDs need
+  # the R conversion rules for factors and non-finite numeric IDs.
+  if (cpp) {
+    if (check) {
+      for (j in seq_along(stations)) {
+        adw_candidate_ids(stations[[j]], j, candidate_limit, TRUE)
+      }
+    }
+    inputs$convert_ids <- adw_paper_ids
+    return(inputs)
+  }
+
+  # In R, match all candidate IDs at once to avoid rebuilding a lookup
+  # table for each grid point. Offsets refer to the original row prefixes.
+  ids <- lapply(seq_along(stations), function(j) {
+    adw_candidate_ids(stations[[j]], j, candidate_limit, check)
+  })
+  inputs$offset <- c(0, cumsum(as.double(lengths(ids))))
+  inputs$matched <- match(unlist(ids, use.names = FALSE), inputs$id)
+  inputs
+}
+
+adw_candidate_ids <- function(station, j, candidate_limit, check) {
+  if (check) {
     label <- paste0("grd_stn$stn[[", j, "]]")
-    station <- stations[[j]]
     adw_paper_columns(station, c("lon", "lat", "distance"), label, "ID")
-    # Apply the candidate limit before filtering, using the original row order.
-    prefix <- seq_len(min(nrow(station), candidate_limit))
-    distance <- station[["distance"]][prefix]
+  }
+  id <- .subset2(station, "ID")
+  distance <- .subset2(station, "distance")
+  n <- length(id)
+  if (is.null(id) || !is.null(dim(id)) || is.null(distance) || n != length(distance) ||
+      n != length(.subset2(station, "lon")) || n != length(.subset2(station, "lat"))) {
+    stop("grd_stn$stn[[", j, "]] must have equal-length station vectors.", call. = FALSE)
+  }
+  if (n > candidate_limit) {
+    rows <- seq_len(candidate_limit)
+    id <- id[rows]
+    if (check) distance <- distance[rows]
+  }
+  if (!check && is.character(id)) return(id)
+  id <- adw_paper_ids(id, paste0("grd_stn$stn[[", j, "]]"))
+  if (check) {
     finite_distance <- distance[is.finite(distance)]
     if (any(finite_distance < 0) || is.unsorted(finite_distance)) {
       stop(label, " must contain non-negative distances in ascending order.",
            call. = FALSE)
     }
-    station_id <- adw_paper_ids(station[["ID"]], label, prefix)
-    if (anyDuplicated(station_id[!is.na(station_id)])) {
+    if (anyDuplicated(id[!is.na(id)])) {
       stop("Non-missing station IDs in the scanned rows of ", label,
            " must be unique.", call. = FALSE)
     }
-    lon <- station[["lon"]][prefix]
-    lat <- station[["lat"]][prefix]
-    valid <- !is.na(station_id) & is.finite(distance) &
-      is.finite(lon) & is.finite(lat)
-    if (!all(valid)) {
-      station_id <- station_id[valid]
-      lon <- lon[valid]
-      lat <- lat[valid]
-      distance <- distance[valid]
-    }
-    prepared[[j]] <- list(id = station_id, lon = lon, lat = lat, distance = distance)
   }
+  id
+}
 
-  list(lon = as.double(grd_stn[["lon"]]), lat = as.double(grd_stn[["lat"]]),
-       cdd = cdd, stn = prepared, id = id[usable], value = dd[["value"]][usable])
+# Keep the original order through the daily availability and CDD filters.
+adw_available <- function(inputs, j) {
+  start <- inputs$offset[j]
+  rows <- seq_len(inputs$offset[j + 1L] - start)
+  station <- inputs$stn[[j]]
+  distance <- .subset2(station, "distance")[rows]
+  which(!is.na(inputs$matched[start + rows]) & is.finite(distance) &
+          distance >= 0 & distance < inputs$cdd[j] &
+          is.finite(.subset2(station, "lon")[rows]) &
+          is.finite(.subset2(station, "lat")[rows]))
 }
 
 # Check that a parameter is a single finite whole number within inclusive bounds.
@@ -183,7 +226,7 @@ adw_paper_columns <- function(data, numeric_columns, label, other_column) {
          paste(columns, collapse = ", "), ".", call. = FALSE)
   }
   for (column in numeric_columns) {
-    x <- data[[column]]
+    x <- .subset2(data, column)
     if (!is.numeric(x) || !is.null(dim(x))) {
       stop(label, "$", column, " must be a numeric vector.", call. = FALSE)
     }
@@ -191,14 +234,11 @@ adw_paper_columns <- function(data, numeric_columns, label, other_column) {
 }
 
 # Convert station IDs to UTF-8 character vectors for matching across tables.
-# Subset to the requested rows when supplied and treat non-finite numeric IDs as missing.
-adw_paper_ids <- function(x, label, rows = NULL) {
+# Treat non-finite numeric IDs as missing.
+adw_paper_ids <- function(x, label) {
   if (!is.null(dim(x)) || !(is.character(x) || is.factor(x) || is.numeric(x))) {
     stop(label, "$ID must be a character, factor, or numeric vector.",
          call. = FALSE)
-  }
-  if (!is.null(rows)) {
-    x <- x[rows]
   }
   if (is.numeric(x)) {
     x[!is.finite(x)] <- NA

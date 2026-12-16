@@ -33,6 +33,13 @@
 #'   the original bearings of the selected stations. With the defaults,
 #'   three available stations suffice even if all lie in one quadrant.
 #'
+#'   On a fixed grid, check the full tables once before using `check = FALSE`.
+#'   A previous check limited to the first 500 rows is insufficient if a
+#'   table is longer and this call scans all rows. Each call matches the
+#'   current observations by ID and reapplies the monthly CDD and quadrant
+#'   quotas. The R implementation keeps eligible rows in distance order.
+#'   The C++ implementation reads the original tables directly.
+#'
 #' @return A data frame in grid order with `lon`, `lat`, the interpolated
 #'   `value`, the total station count `nstn` and four integer counts
 #'   `nstn_NE`, `nstn_SE`, `nstn_SW` and `nstn_NW`. These count stations
@@ -59,22 +66,18 @@
 #'
 #' # February in C++. Only A to D are within 65 km. D replaces missing A.
 #' dd$value[1] <- NA
-#' feb <- adw_paper_rcpp_revised(grid, dd, month = 2)
+#' # January already checked the full tables. Only the observations changed.
+#' feb <- adw_paper_rcpp_revised(grid, dd, month = 2, check = FALSE)
 #' feb
 #' stopifnot(feb$nstn == 3L, feb$nstn_NE == 3L)
 #' all.equal(feb, adw_paper_r_revised(grid, dd, month = 2), tolerance = 1e-12)
 #' @export
 adw_paper_r_revised <- function(grd_stn, dd, month = 1, m = 4, nmin = 3,
-                                nmax = 12, candidate_limit = NULL) {
-  inputs <- prepare_adw_revised(grd_stn, dd, month, m, nmin, nmax, candidate_limit)
+                                nmax = 12, candidate_limit = NULL, check = TRUE) {
+  inputs <- prepare_adw_revised(grd_stn, dd, month, m, nmin, nmax, candidate_limit, check)
   value <- rep(NA_real_, length(inputs$lon))
   counts <- matrix(NA_integer_, nrow = length(value), ncol = 4L,
                    dimnames = list(NULL, c("nstn_NE", "nstn_SE", "nstn_SW", "nstn_NW")))
-
-  # Match all station IDs once, keeping the row offsets for each grid point.
-  ids_by_grid <- lapply(inputs$stn, `[[`, "id")
-  grid_offsets <- c(0, cumsum(as.double(lengths(ids_by_grid))))
-  matched_rows <- match(unlist(ids_by_grid, use.names = FALSE), inputs$id)
 
   for (j in seq_along(inputs$lon)) {
     cdd <- inputs$cdd[j]
@@ -84,23 +87,21 @@ adw_paper_r_revised <- function(grd_stn, dd, month = 1, m = 4, nmin = 3,
       next
     }
     stations <- inputs$stn[[j]]
-    # Filter before applying the quadrant quotas so missing stations can be skipped.
-    observations <- matched_rows[grid_offsets[j] + seq_along(stations$id)]
-    eligible <- which(stations$distance < cdd & !is.na(observations))
+    eligible <- adw_available(inputs, j)
     if (length(eligible) < nmin) {
       next
     }
-    quadrant <- adw_bearing_quadrant(lon, lat,
-                                     stations$lon[eligible], stations$lat[eligible])
+    quadrant <- adw_bearing_quadrant(lon, lat, .subset2(stations, "lon")[eligible],
+                                     .subset2(stations, "lat")[eligible])
     chosen <- adw_quadrant_positions(quadrant, nmax)
     if (length(chosen) < nmin) {
       next
     }
     selected <- eligible[chosen]
-    values <- inputs$value[observations[selected]]
+    values <- inputs$value[inputs$matched[inputs$offset[j] + selected]]
     value[j] <- adw_weighted_value(
-      values, stations$distance[selected], cdd, m, lon, lat,
-      stations$lon[selected], stations$lat[selected]
+      values, .subset2(stations, "distance")[selected], cdd, m, lon, lat,
+      .subset2(stations, "lon")[selected], .subset2(stations, "lat")[selected]
     )
     counts[j, ] <- tabulate(quadrant[chosen], nbins = 4L)
   }
@@ -110,11 +111,12 @@ adw_paper_r_revised <- function(grd_stn, dd, month = 1, m = 4, nmin = 3,
 
 # Both revised implementations scan the full table by default. The original
 # input validator accepts a positive integer scan limit.
-prepare_adw_revised <- function(grd_stn, dd, month, m, nmin, nmax, candidate_limit) {
+prepare_adw_revised <- function(grd_stn, dd, month, m, nmin, nmax, candidate_limit,
+                                check, cpp = FALSE) {
   if (is.null(candidate_limit)) {
     candidate_limit <- .Machine$integer.max
   }
-  prepare_adw_paper(grd_stn, dd, month, m, nmin, nmax, candidate_limit)
+  prepare_adw_paper(grd_stn, dd, month, m, nmin, nmax, candidate_limit, check, cpp)
 }
 
 # Number the half-open quadrants clockwise from true north (NE, SE, SW, NW).
@@ -126,10 +128,11 @@ adw_bearing_quadrant <- function(lon, lat, station_lon, station_lat) {
 
 # Position in the eligible list preserves distance order, including ties.
 adw_quadrant_positions <- function(quadrant, nmax) {
-  retained <- lapply(1:4, function(sector) {
+  retained <- logical(length(quadrant))
+  for (sector in 1:4) {
     positions <- which(quadrant == sector)
-    positions[seq_len(min(length(positions), 3L))]
-  })
-  ordered <- sort.int(unlist(retained, use.names = FALSE))
+    retained[positions[seq_len(min(length(positions), 3L))]] <- TRUE
+  }
+  ordered <- which(retained)
   ordered[seq_len(min(length(ordered), nmax))]
 }

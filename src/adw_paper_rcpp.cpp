@@ -1,8 +1,7 @@
 #include <Rcpp.h>
 
+#include "adw_paper_grid.h"
 #include "adw_paper_weights.h"
-#include <string>
-#include <unordered_map>
 
 using namespace Rcpp;
 using adw_weights::bearing;
@@ -14,13 +13,11 @@ DataFrame adw_paper_cpp(List inputs, double m, int nmin, int nmax) {
   const NumericVector lat = inputs["lat"];
   const NumericVector cdd = as<NumericVector>(inputs["cdd"]);
   const List stations = inputs["stn"];
-  const CharacterVector ids = inputs["id"];
-  const NumericVector observations = as<NumericVector>(inputs["value"]);
-
-  std::unordered_map<std::string, double> observation_by_id;
-  observation_by_id.reserve(ids.size());
-  for (R_xlen_t i = 0; i < ids.size(); ++i) {
-    observation_by_id.emplace(as<std::string>(ids[i]), observations[i]);
+  const int candidate_limit = as<int>(inputs["candidate_limit"]);
+  const Function convert_ids = inputs["convert_ids"];
+  const adw_paper::Observations observations(inputs);
+  if (lat.size() != lon.size() || cdd.size() != lon.size() || stations.size() != lon.size()) {
+    stop("Grid columns must have equal lengths.");
   }
 
   NumericVector values(lon.size(), NA_REAL);
@@ -37,31 +34,33 @@ DataFrame adw_paper_cpp(List inputs, double m, int nmin, int nmax) {
       continue;
     }
 
-    const List station = stations[j];
-    const CharacterVector station_ids = station["id"];
-    const NumericVector station_lon = as<NumericVector>(station["lon"]);
-    const NumericVector station_lat = as<NumericVector>(station["lat"]);
-    const NumericVector distances = as<NumericVector>(station["distance"]);
+    const adw_paper::Candidates station(stations[j], candidate_limit, convert_ids);
     selected_values.clear();
     distance_weights.clear();
     angles.clear();
     double nearest_distance = 0.0;
 
-    for (R_xlen_t i = 0; i < station_ids.size(); ++i) {
-      if (distances[i] >= cdd[j] || selected_values.size() == static_cast<std::size_t>(nmax)) {
+    for (R_xlen_t i = 0; i < station.size; ++i) {
+      if (selected_values.size() == static_cast<std::size_t>(nmax)) {
         break;
       }
-      const auto found = observation_by_id.find(as<std::string>(station_ids[i]));
-      if (found == observation_by_id.end()) {
+      if (!station.valid(i)) {
+        continue;
+      }
+      if (station.distance[i] >= cdd[j]) {
+        break;
+      }
+      const double observation = observations.lookup(STRING_ELT(station.ids, i));
+      if (!std::isfinite(observation)) {
         continue;
       }
       if (selected_values.empty()) {
-        nearest_distance = distances[i];
+        nearest_distance = station.distance[i];
       }
-      selected_values.push_back(found->second);
-      const double decay = std::exp(-(distances[i] - nearest_distance) / cdd[j]);
+      selected_values.push_back(observation);
+      const double decay = std::exp(-(station.distance[i] - nearest_distance) / cdd[j]);
       distance_weights.push_back(std::pow(decay, m));
-      angles.push_back(bearing(lon[j], lat[j], station_lon[i], station_lat[i]));
+      angles.push_back(bearing(lon[j], lat[j], station.lon[i], station.lat[i]));
     }
 
     if (selected_values.size() >= static_cast<std::size_t>(nmin)) {

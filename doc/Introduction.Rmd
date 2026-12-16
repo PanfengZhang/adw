@@ -81,7 +81,17 @@ To install the latest CRAN release, run the following command.
 install.packages("adw")
 ```
 
-Use `adw` version 0.5.0 or later for Examples 7 and 8. The maps in
+Examples 7 and 8 use functions introduced in 0.5.0. The repeated daily
+interpolation example in [Section 8.5](#daily-checks) requires 0.5.1.
+This performance release is available on GitHub only. The recent CRAN
+submission remains at 0.5.0. To install 0.5.1 with `remotes` and a C++
+toolchain, run the following command.
+
+```{r, eval=FALSE}
+remotes::install_github("PanfengZhang/adw@v0.5.1")
+```
+
+The maps in
 Examples 1–5 use `cnmap` for the Henan boundary. To install the optional
 packages for the full tutorial, run the following command.
 
@@ -406,3 +416,49 @@ ggplot() +
   labs(title = "How many directions contribute?",
        subtitle = "A quadrant counts once whether it contributes one, two or three stations.")
 ```
+
+#### 8.5 Check fixed candidate tables once for a daily series {#daily-checks}
+
+For repeated maps on the same grid, the station IDs, coordinates and
+distances in `grd_stn$stn` often stay fixed while the observations in
+`dd` change every day. In version 0.5.1, all four functions in Examples
+7 and 8 accept `check` as their last argument. The default `TRUE` validates
+the candidate tables on every call. After the first successful call,
+set `check = FALSE` to skip repeated checks of the candidate columns,
+distance order and uniqueness of candidate IDs.
+
+Here we simulate a second day by removing every fifth observation and
+reversing the remaining rows. The final comparison verifies the second
+day against a fully checked call.
+
+```{r daily-checks-example}
+second_day <- observations[rev(which(seq_len(nrow(observations)) %% 5L != 0L)), ]
+days <- list(observations, second_day)
+daily <- vector("list", length(days))
+check_grid <- TRUE
+for (i in seq_along(days)) {
+  daily[[i]] <- adw_paper_rcpp_revised(
+    grd_stn, days[[i]], month = month, check = check_grid
+  )
+  check_grid <- FALSE
+}
+reference <- adw_paper_rcpp_revised(grd_stn, second_day, month = month)
+stopifnot(identical(daily[[1]], revised_cpp), identical(daily[[2]], reference))
+vapply(daily, function(x) sum(is.finite(x$value)), integer(1))
+```
+
+The R functions match IDs across the grid in one pass. The C++ functions
+read the candidate tables directly and build a lookup table for the
+current observations. Both settings check grid columns, monthly CDD,
+parameters and the day's observations, including duplicate IDs. Every
+call selects available stations and recalculates weights. Changing the
+month or the order of observations does not require another candidate
+check if the tables and scanned rows are unchanged.
+
+Initialize `check_grid` before the year loop in each worker that processes
+one variable and calendar month. The functions keep no validation state
+between calls. Reset the flag to `TRUE` after changing a candidate table
+or increasing the scan limit to include unchecked rows. For example,
+the original functions check up to 500 rows by default, while the revised
+functions check every row. An unsorted table can cause a search to stop
+too soon, and a duplicate ID can give one station too much weight.

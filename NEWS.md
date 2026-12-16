@@ -1,3 +1,28 @@
+# adw 0.5.1
+
+This performance release is available on GitHub only. The recent CRAN
+submission remains at 0.5.0.
+
+* Added `check` as the last argument of `adw_paper_r()`, `adw_paper_rcpp()`,
+  `adw_paper_r_revised()` and `adw_paper_rcpp_revised()`. The default
+  `check = TRUE` validates the candidate tables on every call. After a
+  successful check, use `FALSE` for unchanged tables within the checked row
+  range. Recheck after changing a table or extending the scan to new rows.
+* Both settings validate grid columns, parameters and daily observations,
+  including duplicate station IDs in `dd`. Daily availability, the monthly
+  CDD, station selection and ADW weights are evaluated on every call.
+* The C++ functions read the original station tables directly and build
+  one lookup table for the day's observations. The R functions match IDs
+  across grid points in one pass and use the original candidate rows.
+  Four-quadrant selection in R preserves distance order without re-sorting.
+* Existing `grd_stn` and `dd` inputs, scan limits, selection rules and
+  output columns are unchanged. Added tests for both check settings,
+  including missing observations, tied distances and mixed ID types.
+* In a test on 2,356 grid points, mean time per call to
+  `adw_paper_rcpp_revised()` fell from 247.5 ms in 0.5.0 to 120.6 ms with
+  full checks and 33.9 ms with previously validated tables. See the README
+  for timing methods and results for all four functions.
+
 # adw 0.5.0
 
 * Added `adw_paper_r()` and `adw_paper_rcpp()` for angular distance weighting
