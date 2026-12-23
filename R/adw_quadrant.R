@@ -14,24 +14,38 @@
 #'   For comparison runs, a positive integer restricts the scan to that many
 #'   leading rows before filtering. Non-missing IDs must be unique within
 #'   the scanned rows of each table.
-#' @param quadrant_rule Directional requirement for the final selection.
-#'   * `"unrestricted"` (A, default) allows all stations in one quadrant.
-#'   * `"at_least_two"` (B) requires at least two occupied quadrants,
-#'     adjacent or opposite.
-#'   * `"opposite_pair"` (C) requires at least one station in each of NE
-#'     and SW, or in each of SE and NW. Three or four occupied quadrants
-#'     always meet this requirement.
+#' @param quadrant_rule Controls which quadrants the selected stations must
+#'   represent. For all three rules, the algorithm selects up to three stations
+#'   per quadrant, starting with the nearest available station. It applies the
+#'   overall limit (`nmax`) before checking which quadrants are represented.
+#'
+#'   * `"unrestricted"` (A, default) imposes no additional distribution
+#'     requirement. If three stations are selected, all three may lie in
+#'     the same quadrant.
+#'   * `"at_least_two"` (B) requires selected stations in at least two
+#'     distinct quadrants, whether adjacent or opposite.
+#'   * `"opposite_pair"` (C) requires at least one selected station in each
+#'     of two opposite quadrants (NE and SW, or SE and NW). Any three or
+#'     four occupied quadrants satisfy this requirement.
+#'
+#'   **Once the minimum station count (`nmin`, default 3) and the quadrant
+#'   distribution requirement are met, all selected stations contribute to
+#'   the interpolation.**
+#'
+#'   For example, suppose the final selection includes 3 stations in NE,
+#'   2 in SE, 1 in SW and 2 in NW. Rule C is satisfied because both NE
+#'   and SW are represented. **All eight stations contribute to the
+#'   interpolation**, including the two in SE and the two in NW.
 #'
 #' @details With `quadrant_rule = "unrestricted"`, the C++ and R versions
 #'   reproduce the former `adw_paper_rcpp_revised()` and
-#'   `adw_paper_r_revised()`, respectively. Each quadrant retains
-#'   up to three nearest stations with finite observations strictly within
-#'   the monthly CDD. Bearings run clockwise from true north, starting with
-#'   NE, then SE, SW and NW in consecutive 90-degree intervals.
+#'   `adw_paper_r_revised()`, respectively. Only stations with finite
+#'   observations strictly within the monthly CDD are eligible. Bearings
+#'   run clockwise from true north, starting with NE, then SE, SW and NW
+#'   in consecutive 90-degree intervals.
 #'
-#'   All rules require at least `nmin` stations. The direction check uses
-#'   the counts after applying `nmax` and before weighting. It never adds
-#'   a farther station or changes the weights of a retained estimate.
+#'   The direction check never adds a farther station or changes the
+#'   weights of a retained estimate.
 #'   Prof. Xiaolan L. Wang proposed the four-quadrant selection scheme and
 #'   the opposite-pair requirement.
 #'
@@ -56,7 +70,10 @@
 #' dd$value[4] <- 5
 #' fit <- adw_quadrant(grid, dd, quadrant_rule = "opposite_pair")
 #' reference <- adw_quadrant_r(grid, dd, quadrant_rule = "opposite_pair")
-#' stopifnot(isTRUE(all.equal(fit, reference, tolerance = 1e-12)))
+#' # All four selected stations contribute, including the station in SE.
+#' stopifnot(fit$nstn == 4L, fit$nstn_SE == 1L,
+#'           identical(fit, adw_quadrant(grid, dd)),
+#'           isTRUE(all.equal(fit, reference, tolerance = 1e-12)))
 #' @export
 adw_quadrant <- function(
     grd_stn, dd, month = 1, m = 4, nmin = 3, nmax = 12,

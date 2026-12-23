@@ -1724,12 +1724,33 @@ observations are always checked.</td>
 </tr>
 <tr class="even">
 <td><code>quadrant_rule</code></td>
-<td>Defaults to <code>&quot;unrestricted&quot;</code> (A). Choose
-<code>&quot;at_least_two&quot;</code> (B) for two or more occupied quadrants or
-<code>&quot;opposite_pair&quot;</code> (C) for at least one opposite pair.</td>
+<td>Controls which quadrants the selected stations must represent.
+Defaults to <code>&quot;unrestricted&quot;</code> (A).</td>
 </tr>
 </tbody>
 </table>
+<p>For all three rules, the algorithm selects up to three stations per
+quadrant, starting with the nearest available station. It applies the
+overall limit (<code>nmax</code>) before checking which quadrants are
+represented.</p>
+<ul>
+<li><strong>A · <code>&quot;unrestricted&quot;</code> (default)</strong> imposes
+no additional requirement on station distribution. If three stations are
+selected, all three may lie in the same quadrant.</li>
+<li><strong>B · <code>&quot;at_least_two&quot;</code></strong> requires selected
+stations in at least two distinct quadrants, whether adjacent or
+opposite.</li>
+<li><strong>C · <code>&quot;opposite_pair&quot;</code></strong> requires at least
+one selected station in each of two opposite quadrants (NE and SW, or SE
+and NW).</li>
+</ul>
+<p><strong>Once the minimum station count (<code>nmin</code>, default 3)
+and the quadrant distribution requirement are met, all selected stations
+contribute to the interpolation.</strong></p>
+<p>For example, suppose the final selection includes 3 stations in NE, 2
+in SE, 1 in SW and 2 in NW. Rule C is satisfied because both NE and SW
+are represented. <strong>All eight stations contribute to the
+interpolation</strong>, including the two in SE and the two in NW.</p>
 <p>In <code>adw_simulate()</code>, <code>n_stations</code> sets the
 number of locations, <code>n_observations</code> the number reporting at
 the UTC <code>time</code>, and <code>n_candidates</code> the number

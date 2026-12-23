@@ -117,7 +117,28 @@ only if its observation and coordinates are finite and its distance is
 | `nmax` | Maximum total, default 10 for basic and classical ADW or 12 for four-quadrant ADW. |
 | `candidate_limit` | Number of leading rows scanned before filtering by distance or availability. Defaults to 500 for Caesar et al. (2006) functions and `NULL` (all rows) for four-quadrant functions. |
 | `check` | Defaults to `TRUE`. Set to `FALSE` only for already checked rows of unchanged candidate tables. The daily observations are always checked. |
-| `quadrant_rule` | Defaults to `"unrestricted"` (A). Choose `"at_least_two"` (B) for two or more occupied quadrants or `"opposite_pair"` (C) for at least one opposite pair. |
+| `quadrant_rule` | Controls which quadrants the selected stations must represent. Defaults to `"unrestricted"` (A). |
+
+For all three rules, the algorithm selects up to three stations per
+quadrant, starting with the nearest available station. It applies the
+overall limit (`nmax`) before checking which quadrants are represented.
+
+- **A · `"unrestricted"` (default)** imposes no additional requirement on
+  station distribution. If three stations are selected, all three may lie
+  in the same quadrant.
+- **B · `"at_least_two"`** requires selected stations in at least two
+  distinct quadrants, whether adjacent or opposite.
+- **C · `"opposite_pair"`** requires at least one selected station in
+  each of two opposite quadrants (NE and SW, or SE and NW).
+
+**Once the minimum station count (`nmin`, default 3) and the quadrant
+distribution requirement are met, all selected stations contribute to
+the interpolation.**
+
+For example, suppose the final selection includes 3 stations in NE,
+2 in SE, 1 in SW and 2 in NW. Rule C is satisfied because both NE
+and SW are represented. **All eight stations contribute to the
+interpolation**, including the two in SE and the two in NW.
 
 In `adw_simulate()`, `n_stations` sets the number of locations,
 `n_observations` the number reporting at the UTC `time`, and

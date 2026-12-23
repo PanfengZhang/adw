@@ -58,9 +58,9 @@ and weighting steps in R and compare the results.
 |---|---|---|
 | [`adw()`](R/adw.R#L262) | Apply ADW based on Caesar et al. (2006) for quick interpolation at a single time step. One search radius (`cdd`) applies to the entire grid. By default, each grid point uses the 3–10 nearest available stations within that radius. | 5.2–5.4 |
 | [`adw_caesar2006()`](R/adw_caesar2006.R#L75) | Apply ADW following Caesar et al. (2006) in [C++](src/adw_caesar2006.cpp#L11) with a search radius that can vary by grid point and month. Reuse each grid point's pre-matched station list and distances to speed up interpolation across time steps. | 5.7 |
-| [`adw_quadrant()`](R/adw_quadrant.R#L61) | Apply ADW in [C++](src/adw_quadrant.cpp#L14) using pre-matched station lists and distances to speed up repeated interpolation. Select the nearest available stations in four quadrants centered on each grid point, up to three per quadrant and 12 in total. | 5.8–5.9 |
+| [`adw_quadrant()`](R/adw_quadrant.R#L78) | Apply ADW in [C++](src/adw_quadrant.cpp#L14) using pre-matched station lists and distances to speed up repeated interpolation. Select the nearest available stations in four quadrants centered on each grid point, up to three per quadrant and 12 in total. | 5.8–5.9 |
 | [`adw_caesar2006_r()`](R/adw_caesar2006.R#L83) | Run the same algorithm as `adw_caesar2006()` in pure R. Follow the station selection and weighting steps to verify the C++ results. | 5.7 |
-| [`adw_quadrant_r()`](R/adw_quadrant.R#L73) | Run the same algorithm as `adw_quadrant()` in pure R. Inspect the quadrant assignments, selection rules and weights to verify the C++ results. | 5.8–5.9 |
+| [`adw_quadrant_r()`](R/adw_quadrant.R#L90) | Run the same algorithm as `adw_quadrant()` in pure R. Inspect the quadrant assignments, selection rules and weights to verify the C++ results. | 5.8–5.9 |
 | [`adw_vector()`](R/adw.R#L140), [`adw_sf()`](R/adw.R#L176), [`adw_sv()`](R/adw.R#L212) | Call basic ADW with numeric bounds, an `sf` polygon or a `terra::SpatVector` polygon, respectively. | 5.2–5.4 |
 | [`points2grid()`](R/adw.R#L419) | Average the observations inside each grid cell. | 5.5 |
 | [`points2grid_vector()`](R/adw.R#L314), [`points2grid_sf()`](R/adw.R#L344), [`points2grid_sv()`](R/adw.R#L375) | Calculate cell means for the three extent types. | 5.5 |
@@ -92,7 +92,28 @@ only if its observation and coordinates are finite and its distance is
 | `nmax` | Maximum total, default 10 for basic and classical ADW or 12 for four-quadrant ADW. |
 | `candidate_limit` | Number of leading rows scanned before filtering by distance or availability. Defaults to 500 for adw_caesar2006() and `NULL` (all rows) for four-quadrant functions. |
 | `check` | Defaults to `TRUE`. Set to `FALSE` only for already checked rows of unchanged candidate tables. The daily observations are always checked. |
-| `quadrant_rule` | Defaults to `"unrestricted"` (A). Choose `"at_least_two"` (B) for two or more occupied quadrants or `"opposite_pair"` (C) for at least one opposite pair. |
+| `quadrant_rule` | Controls which quadrants the selected stations must represent. Defaults to `"unrestricted"` (A). |
+
+For all three rules, the algorithm selects up to three stations per
+quadrant, starting with the nearest available station. It applies the
+overall limit (`nmax`) before checking which quadrants are represented.
+
+- **A · `"unrestricted"` (default)** imposes no additional requirement on
+  station distribution. If three stations are selected, all three may lie
+  in the same quadrant.
+- **B · `"at_least_two"`** requires selected stations in at least two
+  distinct quadrants, whether adjacent or opposite.
+- **C · `"opposite_pair"`** requires at least one selected station in
+  each of two opposite quadrants (NE and SW, or SE and NW).
+
+**Once the minimum station count (`nmin`, default 3) and the quadrant
+distribution requirement are met, all selected stations contribute to
+the interpolation.**
+
+For example, suppose the final selection includes 3 stations in NE,
+2 in SE, 1 in SW and 2 in NW. Rule C is satisfied because both NE
+and SW are represented. **All eight stations contribute to the
+interpolation**, including the two in SE and the two in NW.
 
 In `adw_simulate()`, `n_stations` sets the number of locations,
 `n_observations` the number reporting at the UTC `time`, and
@@ -372,7 +393,7 @@ vignette("Introduction", package = "adw")
 help("adw_quadrant", package = "adw")
 ```
 
-For a code review, start with the [R selection loop](R/adw_quadrant.R#L73)
+For a code review, start with the [R selection loop](R/adw_quadrant.R#L90)
 and compare it with the [C++ implementation](src/adw_quadrant.cpp#L13).
 The R loop matches today's observations to the candidates (`ds`), selects
 stations (`dx`), normalizes the weights (`w`) and saves the result in `dg`.
