@@ -26,26 +26,26 @@
 #' @details The land polygons are provided by the suggested packages
 #'   \pkg{rnaturalearth} and \pkg{rnaturalearthdata}. Station locations and
 #'   station IDs are sampled without replacement.
-#' @seealso \code{\link{adw_paper_r}()}, \code{\link{adw_paper_rcpp}()}
+#' @seealso \code{\link{adw_caesar2006}()}, \code{\link{adw_quadrant}()}
 #' @examples
 #' if (requireNamespace("rnaturalearth", quietly = TRUE) &&
 #'     requireNamespace("rnaturalearthdata", quietly = TRUE)) {
-#'   sim <- adw_paper_data_simulate(gridsize = 10, n_stations = 120,
-#'                                 n_observations = 100, seed = 42)
+#'   sim <- adw_simulate(gridsize = 10, n_stations = 120,
+#'                      n_observations = 100, seed = 42)
 #'   head(sim$dd)
 #'   head(sim$grd_stn$stn[[1]])
 #' }
 #' @export
-adw_paper_data_simulate <- function(n_stations = 648L,
-                                    n_observations = min(580L, n_stations),
-                                    gridsize = 5, n_candidates = min(12L, n_stations),
-                                    cdd_values = seq(2100, 2500, by = 50),
-                                    time = "2030-01-15 00:00:00", seed = NULL) {
-  if (!adw_paper_integer(n_stations, 1)) {
+adw_simulate <- function(n_stations = 648L,
+                         n_observations = min(580L, n_stations),
+                         gridsize = 5, n_candidates = min(12L, n_stations),
+                         cdd_values = seq(2100, 2500, by = 50),
+                         time = "2030-01-15 00:00:00", seed = NULL) {
+  if (!adw_integer(n_stations, 1)) {
     stop("`n_stations` must be a positive integer.", call. = FALSE)
   }
-  if (!adw_paper_integer(n_observations, 1, n_stations) ||
-      !adw_paper_integer(n_candidates, 1, n_stations)) {
+  if (!adw_integer(n_observations, 1, n_stations) ||
+      !adw_integer(n_candidates, 1, n_stations)) {
     stop("`n_observations` and `n_candidates` must be integers from 1 to `n_stations`.",
          call. = FALSE)
   }
@@ -66,7 +66,7 @@ adw_paper_data_simulate <- function(n_stations = 648L,
     stop("`time` must specify one finite observation date and time.", call. = FALSE)
   }
   attr(time, "tzone") <- "UTC"
-  if (!is.null(seed) && !adw_paper_integer(seed, 0)) {
+  if (!is.null(seed) && !adw_integer(seed, 0)) {
     stop("`seed` must be a non-negative integer or NULL.", call. = FALSE)
   }
   if (!requireNamespace("rnaturalearth", quietly = TRUE) ||

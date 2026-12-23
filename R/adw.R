@@ -40,91 +40,62 @@ bearingR <- function(lon1, lat1, lon2, lat2) {
 # Calculate distance and angular weights.
 weightCal <- function(stnDistances, corDecayDistance, m,
                       grdLon, grdLat, stnLon, stnLat) {
-  r <- exp(-stnDistances/corDecayDistance)
+  # Subtracting the shortest distance scales all weights by the same
+  # factor, so the nearest weight stays finite even for very large m.
+  r <- exp(-(stnDistances - min(stnDistances)) / corDecayDistance)
   f <- r^m
   theta <- bearingR(grdLon, grdLat, stnLon, stnLat)
+
+  # The angular correction is zero if no other station has positive weight.
   npts <- length(stnDistances)
-  alpha <- rep(NA, npts)
+  alpha <- numeric(npts)
   for (k in seq_len(npts)) {
     diffTheta <- theta[-k] - theta[k]
-    alpha[k] <- sum(f[-k] * (1 - cos(diffTheta))) / sum(f[-k])
+    total <- sum(f[-k])
+    if (total > 0) {
+      alpha[k] <- sum(f[-k] * (1 - cos(diffTheta))) / total
+    }
   }
   w <- f * (1 + alpha)
   return(w)
 }
 
-# Use the same distance rescaling and angular correction as adw_paper_r().
-adw_weighted_value <- function(values, distances, cdd, m, lon, lat,
-                               station_lon, station_lat) {
-  if (length(values) == 1L) {
-    return(values)
+# Build the same longitude-latitude grid for adw() and points2grid().
+make_grid <- function(extent, gridsize) {
+  if (is.numeric(extent) && length(extent) == 4 && is.null(dim(extent))) {
+    bounds <- extent
+  } else if (methods::is(extent, "sf")) {
+    bounds <- sf::st_bbox(extent)[c("xmin", "xmax", "ymin", "ymax")]
+  } else if (methods::is(extent, "SpatVector")) {
+    bounds <- as.vector(terra::ext(extent))
+  } else {
+    stop("Supply four numeric bounds, an sf polygon or a SpatVector.", call. = FALSE)
   }
-  weights <- weightCal(distances - distances[1L], cdd, m, lon, lat,
-                       station_lon, station_lat)
-  weights[is.nan(weights)] <- 1
-  sum(values * (weights / sum(weights)))
-}
 
-# Construct the same grid for interpolation and cell averaging.
-adw_lattice <- function(bounds, gridsize) {
-  if (!is.numeric(bounds) || !is.null(dim(bounds)) || length(bounds) != 4L ||
-      any(!is.finite(bounds)) || bounds[1] >= bounds[2] || bounds[3] >= bounds[4]) {
+  xmin <- bounds[1]
+  xmax <- bounds[2]
+  ymin <- bounds[3]
+  ymax <- bounds[4]
+  if (any(!is.finite(bounds)) || xmin >= xmax || ymin >= ymax) {
     stop("Supply finite bounds with xmin < xmax and ymin < ymax.", call. = FALSE)
   }
-  if (!is.numeric(gridsize) || length(gridsize) != 1L ||
-      !is.finite(gridsize) || gridsize <= 0) {
+  if (!is.numeric(gridsize) || length(gridsize) != 1 || !is.finite(gridsize) || gridsize <= 0) {
     stop("Supply a positive, finite gridsize in degrees.", call. = FALSE)
   }
-  first <- bounds[c(1, 3)] + gridsize / 2
-  if (any(first > bounds[c(2, 4)])) {
+  if (xmin + gridsize/2 > xmax || ymin + gridsize/2 > ymax) {
     stop("No grid centers fit in the extent. Reduce gridsize.", call. = FALSE)
   }
-  expand.grid(lon = seq(first[1], bounds[2], by = gridsize),
-              lat = seq(first[2], bounds[4], by = gridsize))
-}
 
-adw_sf_grid <- function(extent, gridsize) {
-  bounds <- sf::st_bbox(extent)[c("xmin", "xmax", "ymin", "ymax")]
-  grid <- adw_lattice(bounds, gridsize) |>
-    sf::st_as_sf(coords = c("lon", "lat"), crs = 4326, remove = FALSE)
-  as.data.frame(grid[extent, ])[, c("lon", "lat")]
-}
-
-adw_sv_grid <- function(extent, gridsize) {
-  grid <- adw_lattice(as.vector(terra::ext(extent)), gridsize) |>
-    terra::vect(crs = "+proj=longlat +datum=WGS84", keepgeom = TRUE)
-  as.data.frame(terra::mask(grid, extent))
-}
-
-adw_finite_stations <- function(data, label) {
-  adw_paper_columns(data, c("lon", "lat", "value"), label, NULL)
-  data[is.finite(data$lon) & is.finite(data$lat) & is.finite(data$value), ]
-}
-
-# Apply the same availability and distance rules to all three extent types.
-adw_grid_values <- function(dg, ds, cdd, m, nmin, nmax) {
-  if (!is.numeric(nmin) || !is.numeric(nmax) || length(nmin) != 1L ||
-      length(nmax) != 1L || !is.finite(nmin) || !is.finite(nmax) ||
-      nmin < 1 || nmin > nmax || nmin != floor(nmin) || nmax != floor(nmax)) {
-    stop("Require positive integers with nmin <= nmax.", call. = FALSE)
+  dg <- expand.grid(lon = seq(xmin + gridsize/2, xmax, gridsize),
+                    lat = seq(ymin + gridsize/2, ymax, gridsize))
+  if (methods::is(extent, "sf")) {
+    dg <- sf::st_as_sf(dg, coords = c("lon", "lat"), crs = 4326, remove = FALSE)
+    dg <- as.data.frame(dg[extent, ])[, c("lon", "lat")]
+  } else if (methods::is(extent, "SpatVector")) {
+    dg <- terra::vect(dg, crs = "+proj=longlat +datum=WGS84", keepgeom = TRUE)
+    dg <- as.data.frame(terra::mask(dg, extent))
   }
-  if (!is.numeric(cdd) || length(cdd) != 1L || !is.finite(cdd) || cdd <= 0 ||
-      !is.numeric(m) || length(m) != 1L || !is.finite(m) || m < 0) {
-    stop("Require finite cdd > 0 and m >= 0.", call. = FALSE)
-  }
-  ds <- adw_finite_stations(ds, "ds")
-  value <- rep(NA_real_, nrow(dg))
-  for (j in seq_len(nrow(dg))) {
-    distance <- distance_gcd(dg$lon[j], dg$lat[j], ds$lon, ds$lat)
-    within <- which(distance < cdd)
-    if (length(within) < nmin) next
-    nearest <- within[order(distance[within])]
-    used <- nearest[seq_len(min(nmax, length(nearest)))]
-    value[j] <- adw_weighted_value(ds$value[used], distance[used], cdd, m,
-                                   dg$lon[j], dg$lat[j], ds$lon[used], ds$lat[used])
-  }
-  dg$value <- value
-  dg
+  return(dg)
 }
 
 # Index each station once, relative to a retained grid center. Snap only
@@ -136,22 +107,6 @@ adw_cell_index <- function(x, center, gridsize) {
   on_edge <- abs(position - nearest) <= tolerance
   position[on_edge] <- nearest[on_edge]
   floor(position)
-}
-
-adw_cell_means <- function(dg, dd, gridsize) {
-  dd <- adw_finite_stations(dd, "dd")
-  dg$value <- rep(NaN, nrow(dg))
-  if (!nrow(dg) || !nrow(dd)) return(dg)
-
-  # Polygon masks can leave gaps in the lattice. Match by both cell indices.
-  cell_id <- function(points) {
-    paste(adw_cell_index(points$lon, dg$lon[1], gridsize),
-          adw_cell_index(points$lat, dg$lat[1], gridsize))
-  }
-  rows <- match(cell_id(dd), cell_id(dg))
-  groups <- split(dd$value, rows)
-  dg$value[as.integer(names(groups))] <- vapply(groups, mean, numeric(1))
-  dg
 }
 
 #' @title Angular distance weighting over a numeric extent
@@ -184,8 +139,7 @@ adw_cell_means <- function(dg, dd, gridsize) {
 #' @export
 adw_vector <- function(ds, extent, gridsize = 5, cdd = 1e3, m = 4, nmin = 3,
                        nmax = 10) {
-  dg <- adw_lattice(extent, gridsize)
-  adw_grid_values(dg, ds, cdd, m, nmin, nmax)
+  adw(ds, extent, gridsize, cdd, m, nmin, nmax)
 }
 
 #' @title Angular distance weighting within an `sf` polygon
@@ -220,8 +174,7 @@ adw_vector <- function(ds, extent, gridsize = 5, cdd = 1e3, m = 4, nmin = 3,
 #' @importFrom sf st_bbox st_as_sf
 #' @export
 adw_sf <- function(ds, extent, gridsize = 5, cdd = 1e3, m = 4, nmin = 3, nmax = 10) {
-  dg <- adw_sf_grid(extent, gridsize)
-  adw_grid_values(dg, ds, cdd, m, nmin, nmax)
+  adw(ds, extent, gridsize, cdd, m, nmin, nmax)
 }
 
 #' @title Angular distance weighting within a `SpatVector` polygon
@@ -257,8 +210,7 @@ adw_sf <- function(ds, extent, gridsize = 5, cdd = 1e3, m = 4, nmin = 3, nmax = 
 #' @importFrom methods is
 #' @export
 adw_sv <- function(ds, extent, gridsize = 5, cdd = 1e3, m = 4, nmin = 3, nmax = 10) {
-  dg <- adw_sv_grid(extent, gridsize)
-  adw_grid_values(dg, ds, cdd, m, nmin, nmax)
+  adw(ds, extent, gridsize, cdd, m, nmin, nmax)
 }
 
 
@@ -308,16 +260,32 @@ adw_sv <- function(ds, extent, gridsize = 5, cdd = 1e3, m = 4, nmin = 3, nmax = 
 #' @importFrom methods is
 #' @export
 adw <- function(ds, extent, gridsize = 5, cdd = 1e3, m = 4, nmin = 3, nmax = 10) {
-  if (is.numeric(extent) && length(extent) == 4L && is.null(dim(extent))) {
-    grd <- adw_vector(ds, extent, gridsize, cdd, m, nmin, nmax)
-  } else if (methods::is(extent, "sf")) {
-    grd <- adw_sf(ds, extent, gridsize, cdd, m, nmin, nmax)
-  } else if (methods::is(extent, "SpatVector")) {
-    grd <- adw_sv(ds, extent, gridsize, cdd, m, nmin, nmax)
-  } else {
-    stop("Supply four numeric bounds, an sf polygon or a SpatVector.", call. = FALSE)
+  dg <- make_grid(extent, gridsize)
+  dg$value <- rep(NA_real_, nrow(dg))
+  adw_columns(ds, c("lon", "lat", "value"), "ds")
+  if (!adw_integer(nmin, 1, Inf) || !adw_integer(nmax, nmin, Inf)) {
+    stop("Require positive integers with nmin <= nmax.", call. = FALSE)
   }
-  return(grd)
+  if (!is.numeric(cdd) || length(cdd) != 1 || !is.finite(cdd) || cdd <= 0 ||
+      !is.numeric(m) || length(m) != 1 || !is.finite(m) || m < 0) {
+    stop("Require finite cdd > 0 and m >= 0.", call. = FALSE)
+  }
+
+  ds <- ds[is.finite(ds$lon) & is.finite(ds$lat) & is.finite(ds$value), ]
+  for (j in seq_len(nrow(dg))) {
+    # Select the nearest available stations within the search radius.
+    ds$distance <- distance_gcd(dg$lon[j], dg$lat[j], ds$lon, ds$lat)
+    dx <- ds[ds$distance < cdd, ]
+    if (nrow(dx) < nmin) next
+    dx <- dx[order(dx$distance), ]
+    if (nrow(dx) > nmax) dx <- dx[seq_len(nmax), ]
+
+    # Calculate the ADW weights and save the weighted mean.
+    w <- weightCal(dx$distance, cdd, m, dg$lon[j], dg$lat[j], dx$lon, dx$lat)
+    w <- w / sum(w)
+    dg$value[j] <- sum(dx$value * w)
+  }
+  return(dg)
 }
 
 
@@ -344,8 +312,7 @@ adw <- function(ds, extent, gridsize = 5, cdd = 1e3, m = 4, nmin = 3, nmax = 10)
 #' head(grd)
 #' @export
 points2grid_vector <- function(dd, extent, gridsize = 5) {
-  dg <- adw_lattice(extent, gridsize)
-  adw_cell_means(dg, dd, gridsize)
+  points2grid(dd, extent, gridsize)
 }
 
 
@@ -375,8 +342,7 @@ points2grid_vector <- function(dd, extent, gridsize = 5) {
 #' @importFrom sf st_bbox st_as_sf
 #' @export
 points2grid_sf <- function(dd, extent, gridsize = 5) {
-  dg <- adw_sf_grid(extent, gridsize)
-  adw_cell_means(dg, dd, gridsize)
+  points2grid(dd, extent, gridsize)
 }
 
 
@@ -407,8 +373,7 @@ points2grid_sf <- function(dd, extent, gridsize = 5) {
 #' @importFrom methods is
 #' @export
 points2grid_sv <- function(dd, extent, gridsize = 5) {
-  dg <- adw_sv_grid(extent, gridsize)
-  adw_cell_means(dg, dd, gridsize)
+  points2grid(dd, extent, gridsize)
 }
 
 
@@ -452,16 +417,23 @@ points2grid_sv <- function(dd, extent, gridsize = 5) {
 #' @importFrom methods is
 #' @export
 points2grid <- function(dd, extent, gridsize = 0.5) {
-  if (is.numeric(extent) && length(extent) == 4L && is.null(dim(extent))) {
-    grd <- points2grid_vector(dd, extent, gridsize)
-  } else if (methods::is(extent, "sf")) {
-    grd <- points2grid_sf(dd, extent, gridsize)
-  } else if (methods::is(extent, "SpatVector")) {
-    grd <- points2grid_sv(dd, extent, gridsize)
-  } else {
-    stop("Supply four numeric bounds, an sf polygon or a SpatVector.", call. = FALSE)
+  dg <- make_grid(extent, gridsize)
+  dg$value <- rep(NaN, nrow(dg))
+  adw_columns(dd, c("lon", "lat", "value"), "dd")
+  dd <- dd[is.finite(dd$lon) & is.finite(dd$lat) & is.finite(dd$value), ]
+  if (!nrow(dg) || !nrow(dd)) return(dg)
+
+  # Use the same origin for stations and grid centers, even after masking.
+  # A point on a grid line belongs to the cell to its east or north.
+  station_col <- adw_cell_index(dd$lon, dg$lon[1], gridsize)
+  station_row <- adw_cell_index(dd$lat, dg$lat[1], gridsize)
+  grid_col <- adw_cell_index(dg$lon, dg$lon[1], gridsize)
+  grid_row <- adw_cell_index(dg$lat, dg$lat[1], gridsize)
+  for (j in seq_len(nrow(dg))) {
+    inside <- station_col == grid_col[j] & station_row == grid_row[j]
+    dg$value[j] <- mean(dd$value[inside])
   }
-  return(grd)
+  return(dg)
 }
 
 
@@ -492,35 +464,4 @@ awa <- function(dat, lat) {
   weight <- lat_cos / sum(lat_cos)
   awa <- sum(dat * weight)
   return(awa)
-}
-
-# Legacy grid interpolation routine.
-adw_paper <- function(grd_stn, dd, month = 1, m = 4, nmin = 3, nmax = 10,
-                      candidateLimit = 500) {
-  dg <- grd_stn[, c("lon", "lat")]
-  dg[, "value"] <- NA
-  dg[, "nstn"] <- NA
-  ngrd <- nrow(dg)
-  for (j in 1:ngrd) {
-    cdd <- grd_stn[j, paste0("cdd_month", month)] |> as.numeric()
-    ds <- grd_stn$stn[[j]]
-    # Use the leading entries in the distance-sorted candidate list.
-    ds <- utils::head(ds, candidateLimit)
-    ds <- ds[ds$distance < cdd, ]
-    dx <- merge(ds, dd, by = "ID", sort = FALSE)
-    npts <- nrow(dx)
-    if (npts > nmax) {
-      dx <- dx[1:nmax, ]
-      w <- weightCal(dx$distance, cdd, m, dg$lon[j], dg$lat[j], dx$lon, dx$lat)
-      dg[j, "value"] <- sum(dx$value * w) / sum(w)
-      dg[j, "nstn"]  <- nmax
-    } else if (npts >= nmin & npts <= nmax) {
-      w <- weightCal(dx$distance, cdd, m, dg$lon[j], dg$lat[j], dx$lon, dx$lat)
-      dg[j, "value"] <- sum(dx$value * w) / sum(w)
-      dg[j, "nstn"]  <- npts
-    } else {
-      next
-    }
-  }
-  return(dg)
 }

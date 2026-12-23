@@ -17,8 +17,8 @@ observations <- data.frame(
 )
 
 check_both <- function(grid, observations, expected_value, expected_nstn, ...) {
-  r <- adw_paper_r(grid, observations, ...)
-  cpp <- adw_paper_rcpp(grid, observations, ...)
+  r <- adw_caesar2006_r(grid, observations, ...)
+  cpp <- adw_caesar2006(grid, observations, ...)
   stopifnot(
     identical(names(r), c("lon", "lat", "value", "nstn")),
     identical(r$lon, as.double(grid$lon)), identical(r$lat, as.double(grid$lat)),
@@ -64,7 +64,7 @@ unsorted_grid <- grid
 unsorted_grid$stn <- list(stations[c(1, 2, 5, 3, 4), ])
 duplicate_grid <- grid
 duplicate_grid$stn <- list(stations[c(2, 2, 2), ])
-for (interpolate in list(adw_paper_r, adw_paper_rcpp)) {
+for (interpolate in list(adw_caesar2006_r, adw_caesar2006)) {
   duplicate_error <- tryCatch(interpolate(duplicate_grid, observations), error = identity)
   stopifnot(
     inherits(duplicate_error, "error"),
@@ -79,8 +79,8 @@ if (requireNamespace("rnaturalearth", quietly = TRUE) &&
     requireNamespace("rnaturalearthdata", quietly = TRUE)) {
   set.seed(7)
   previous_seed <- .Random.seed
-  example <- adw_paper_data_simulate(seed = 90421)
-  stopifnot(identical(example, adw_paper_data_simulate(seed = 90421)),
+  example <- adw_simulate(seed = 90421)
+  stopifnot(identical(example, adw_simulate(seed = 90421)),
             identical(.Random.seed, previous_seed), nrow(example$dd) == 580L,
             nrow(example$stations) == 648L, length(unique(example$dd$time)) == 1L,
             identical(attr(example$dd$time, "tzone"), "UTC"),
@@ -89,13 +89,13 @@ if (requireNamespace("rnaturalearth", quietly = TRUE) &&
             all(example$dd$ID %in% example$stations$ID))
   example_dd <- example$dd[c("ID", "value")]
   month <- as.integer(format(example$dd$time[1], "%m", tz = "UTC"))
-  example_r <- adw_paper_r(example$grd_stn, example_dd, month = month, candidate_limit = 12)
-  example_cpp <- adw_paper_rcpp(example$grd_stn, example_dd, month = month, candidate_limit = 12)
+  example_r <- adw_caesar2006_r(example$grd_stn, example_dd, month = month, candidate_limit = 12)
+  example_cpp <- adw_caesar2006(example$grd_stn, example_dd, month = month, candidate_limit = 12)
   stopifnot(nrow(example_r) == nrow(example$grd_stn), any(is.finite(example_r$value)),
             identical(example_r$nstn, example_cpp$nstn),
             isTRUE(all.equal(example_r, example_cpp, tolerance = 1e-12)))
 
-  sim <- adw_paper_data_simulate(n_stations = 20, n_observations = 16, gridsize = 15,
+  sim <- adw_simulate(n_stations = 20, n_observations = 16, gridsize = 15,
                                  n_candidates = 6, cdd_values = 2200,
                                  time = "2030-02-10 12:00:00", seed = 42)
   stopifnot(identical(.Random.seed, previous_seed), nrow(sim$stations) == 20L,

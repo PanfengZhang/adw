@@ -1,5 +1,5 @@
-#ifndef ADW_PAPER_WEIGHTS_H
-#define ADW_PAPER_WEIGHTS_H
+#ifndef ADW_WEIGHTS_H
+#define ADW_WEIGHTS_H
 
 #include <cmath>
 #include <numeric>

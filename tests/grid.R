@@ -41,3 +41,20 @@ for (fun in list(adw, points2grid)) {
             inherits(try(fun(stations, bounds, 0), silent = TRUE), "try-error"),
             inherits(try(fun(stations, rev(bounds), 1), silent = TRUE), "try-error"))
 }
+
+# Check the extent-specific entry points and the strict CDD boundary.
+ds <- data.frame(lon = c(2, 0, 0, -1), lat = c(0, 0.5, 1, 0),
+                 value = c(100, 2, 6, 10))
+one_degree <- 6371.01 * (pi / 180)
+for (i in 1:3) {
+  extent <- list(bounds, polygon, terra::vect(polygon))[[i]]
+  interpolate <- list(adw_vector, adw_sf, adw_sv)[[i]]
+  average <- list(points2grid_vector, points2grid_sf, points2grid_sv)[[i]]
+  fit <- adw(ds, extent, gridsize = 2, cdd = 200)
+  stopifnot(identical(fit, interpolate(ds, extent, 2, 200)),
+            identical(points2grid(ds, extent, 2), average(ds, extent, 2)),
+            is.na(adw(ds, extent, 2, one_degree, nmin = 2)$value),
+            adw(ds, extent, 2, 200, m = 1e6)$value == 2,
+            is.na(adw(ds[FALSE, ], extent, 2)$value),
+            is.nan(points2grid(ds[FALSE, ], extent, 2)$value))
+}

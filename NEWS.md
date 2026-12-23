@@ -1,7 +1,49 @@
+# adw 0.6.0
+
+## Breaking changes
+
+The package now has three main interpolation functions. `adw()` keeps
+its original interface and behavior. For pre-matched grids, use
+`adw_caesar2006()` or `adw_quadrant()` for C++ computation. The matching
+`_r` functions implement the algorithms in pure R for review and testing.
+
+The old names have been removed without aliases. Update existing calls
+using the table below. Argument order, defaults and output columns are
+preserved for the corresponding methods.
+
+| Previous function | Replacement |
+|---|---|
+| `adw_paper_rcpp()` | `adw_caesar2006()` |
+| `adw_paper_r()` | `adw_caesar2006_r()` |
+| `adw_paper_rcpp_revised()` | `adw_quadrant(..., quadrant_rule = "unrestricted")` |
+| `adw_paper_r_revised()` | `adw_quadrant_r(..., quadrant_rule = "unrestricted")` |
+| `adw_paper_data_simulate()` | `adw_simulate()` |
+
+If you used the development names `adw_paper_rcpp_quadrant()` and
+`adw_paper_r_quadrant()`, switch to `adw_quadrant()` and `adw_quadrant_r()`,
+respectively. Keep your existing `quadrant_rule` setting.
+
+## Four-quadrant interpolation
+
+* The default `"unrestricted"` retains the earlier four-quadrant selection.
+  Use `"at_least_two"` to require two or more occupied quadrants, or
+  `"opposite_pair"` to require stations in both NE and SW or both SE and NW.
+* Both implementations check the final station counts after applying `nmax`
+  and before calculating weights. Rejected grid points keep their coordinates
+  and receive `NA` for the estimate and all five counts.
+* The README and tutorial compare the rules on the same inputs and show
+  how to check the C++ estimates against the pure R implementation.
+
+## Reviewing the R code
+
+* The R implementations now show station selection, weight normalization
+  and the estimate together in the loop for each grid point. Matching
+  observations separately at each grid point makes the steps easier to
+  inspect but can increase run time. The C++ algorithms are unchanged.
+
 # adw 0.5.1
 
-Version 0.5.1 was first released on GitHub. We plan to include these
-performance improvements in a future CRAN submission.
+Version 0.5.1 was first released on GitHub.
 
 * Added `check` as the last argument of `adw_paper_r()`, `adw_paper_rcpp()`,
   `adw_paper_r_revised()` and `adw_paper_rcpp_revised()`. The default
@@ -18,10 +60,42 @@ performance improvements in a future CRAN submission.
 * Existing `grd_stn` and `dd` inputs, scan limits, selection rules and
   output columns are unchanged. Added tests for both check settings,
   including missing observations, tied distances and mixed ID types.
-* In a test on 2,356 grid points, mean time per call to
-  `adw_paper_rcpp_revised()` fell from 247.5 ms in 0.5.0 to 120.6 ms with
-  full checks and 33.9 ms with previously validated tables. See the README
-  for timing methods and results for all four functions.
+
+## Faster daily interpolation on fixed grids
+
+Each time is the mean elapsed time to interpolate one variable on one day
+at 2,356 grid points. The last column compares 0.5.0 with 0.5.1 after the
+candidate tables have been checked. Ratios use unrounded times.
+
+| Function | 0.5.0 | 0.5.1 · `check = TRUE` | 0.5.1 · `check = FALSE` | Speedup vs. 0.5.0 |
+|---|---:|---:|---:|---:|
+| `adw_paper_r()` | 258.1 ms | 158.8 ms | 97.5 ms | 2.65× |
+| `adw_paper_rcpp()` | 197.5 ms | 78.1 ms | 18.9 ms | 10.46× |
+| `adw_paper_r_revised()` | 490.0 ms | 295.6 ms | 231.9 ms | 2.11× |
+| `adw_paper_rcpp_revised()` | 247.5 ms | 120.6 ms | 33.9 ms | 7.31× |
+
+In a separate **eight-worker** test of `adw_paper_rcpp_revised()`, mean
+time per call per worker fell from 419.0 ms in 0.5.0 to 39.3 ms in 0.5.1
+with `check = FALSE` (10.65×). These measurements cover interpolation
+only. Reading files, preparing daily observations and writing maps add
+time. Results depend on hardware, station density and missing data.
+
+### Test design and numerical checks
+
+We used R 4.6.2 on Windows 11 x64 and eight daily observation sets. Each
+year (1900, 1940, 1980 and 2024) contributed maximum temperature on
+15 January and minimum temperature on 15 July. Each function used its
+default selection limits. We timed one process at a time, alternating
+the order across dates. For each date we averaged two runs per setting,
+using ten runs for the shorter C++ calls with `check = FALSE`. In the
+parallel test each worker handled one sample. After warm-up we averaged
+five calls per worker for 0.5.0 and 60 for 0.5.1.
+
+For every function and date, both 0.5.1 settings returned results identical
+to 0.5.0 in R's `identical()` test. A separate comparison covered all 29 days
+of February 2000 for both temperature variables. The four-quadrant C++
+estimates, total station counts and four quadrant counts matched the saved
+0.5.0 results at every grid point.
 
 # adw 0.5.0
 

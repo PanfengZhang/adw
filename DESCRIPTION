@@ -1,6 +1,6 @@
 Package: adw
 Title: Angular Distance Weighting Interpolation
-Version: 0.5.1
+Version: 0.6.0
 Authors@R: 
     c(person(given = "Panfeng", 
              family = "Zhang", 
@@ -23,8 +23,13 @@ Maintainer: Panfeng Zhang <zhangpf08@163.com>
 Description: Interpolates irregularly spaced station observations onto regular
     longitude-latitude grids using angular distance weighting. The weights
     account for the distances and angular separation of stations around each
-    grid point. A four-quadrant option selects up to three nearby stations
+    grid point. For pre-matched grids, C++ implementations of the method
+    following Caesar et al. (2006) <doi:10.1029/2005JD006280> and a
+    four-quadrant method have matching R implementations for verification.
+    The four-quadrant method selects up to three nearby stations
     per quadrant and reports how many contributed from each direction.
+    Users can require stations in at least two quadrants or in a pair
+    of opposite quadrants.
     For repeated daily interpolation, users can validate fixed candidate
     tables once while checking each day's observations separately.
     The package also averages observations within grid cells (Jones
@@ -35,7 +40,7 @@ Description: Interpolates irregularly spaced station observations onto regular
 URL: https://github.com/PanfengZhang/adw
 BugReports: https://github.com/PanfengZhang/adw/issues
 Depends: R (>= 4.3.0)
-Imports: methods, sf, terra, Rcpp, stats, utils
+Imports: methods, sf, terra, Rcpp, stats
 LinkingTo: Rcpp
 License: GPL-3
 Encoding: UTF-8

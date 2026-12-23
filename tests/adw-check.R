@@ -27,7 +27,7 @@ duplicate$stn[[1]]$ID[9] <- 2
 unsorted$stn[[1]]$distance[9] <- 1
 broken$stn[[1]] <- structure(list(ID = "1", lon = 0, lat = 0, distance = 1:2),
                              class = "data.frame", row.names = 1L)
-for (f in list(adw_paper_r, adw_paper_rcpp, adw_paper_r_revised, adw_paper_rcpp_revised)) {
+for (f in list(adw_caesar2006_r, adw_caesar2006, adw_quadrant_r, adw_quadrant)) {
   for (day in days) {
     stopifnot(identical(f(mixed, day), f(mixed, day, check = FALSE)),
               identical(f(mixed, day, 2, 0, 1, 2, 5), f(mixed, day, 2, 0, 1, 2, 5, FALSE)))
@@ -50,11 +50,22 @@ for (f in list(adw_paper_r, adw_paper_rcpp, adw_paper_r_revised, adw_paper_rcpp_
   }
 }
 
+# Duplicate daily IDs are errors even if one observation is missing.
+# Missing and non-finite IDs never contribute to the estimate.
+daily <- data.frame(ID = c(2, 4, 5, NA, Inf, -Inf), value = c(2, 4, 5, 9, 9, 9))
+duplicate_day <- rbind(daily, data.frame(ID = 2, value = NA_real_))
+for (f in list(adw_caesar2006_r, adw_caesar2006, adw_quadrant_r, adw_quadrant)) {
+  for (check in c(TRUE, FALSE)) {
+    stopifnot(identical(f(grid, daily, check = check), f(grid, daily[1:3, ], check = check)),
+              fails(f(grid, duplicate_day, check = check)))
+  }
+}
+
 # The original default counts the first 500 rows before filtering. The
-# revised default scans past them even when validation has been disabled.
+# four-quadrant default scans past them even when validation has been disabled.
 grid$stn <- list(data.frame(ID = 1:503, lon = 0, lat = 1, distance = 1:503 / 100))
 dd <- data.frame(ID = 501:503, value = 1:3)
-stopifnot(is.na(adw_paper_r(grid, dd, check = FALSE)$value),
-          is.na(adw_paper_rcpp(grid, dd, check = FALSE)$value),
-          adw_paper_r_revised(grid, dd, check = FALSE)$nstn == 3L,
-          adw_paper_rcpp_revised(grid, dd, check = FALSE)$nstn == 3L)
+stopifnot(is.na(adw_caesar2006_r(grid, dd, check = FALSE)$value),
+          is.na(adw_caesar2006(grid, dd, check = FALSE)$value),
+          adw_quadrant_r(grid, dd, check = FALSE)$nstn == 3L,
+          adw_quadrant(grid, dd, check = FALSE)$nstn == 3L)

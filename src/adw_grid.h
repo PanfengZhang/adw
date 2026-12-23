@@ -1,5 +1,5 @@
-#ifndef ADW_PAPER_GRID_H
-#define ADW_PAPER_GRID_H
+#ifndef ADW_GRID_H
+#define ADW_GRID_H
 
 #include <Rcpp.h>
 #include <algorithm>
@@ -7,7 +7,7 @@
 #include <string_view>
 #include <unordered_map>
 
-namespace adw_paper {
+namespace adw_grid {
 
 // The input list keeps the UTF-8 observation IDs alive for the entire call.
 // A lookup borrows the candidate string only for the duration of find().
@@ -68,6 +68,6 @@ private:
   }
 };
 
-} // namespace adw_paper
+} // namespace adw_grid
 
 #endif

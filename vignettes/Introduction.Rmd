@@ -1,18 +1,18 @@
 ---
-title: "Spatial interpolation and gridding with adw"
+title: "adw: Angular Distance Weighting Interpolation"
 author: "Panfeng Zhang"
 date: "`r Sys.Date()`"
-output: 
+output:
   html_document:
     highlight: textmate
     keep_md: false
     number_sections: no
     theme: united
     toc: yes
-    toc_depth: 4
+    toc_depth: 3
     toc_float: yes
 vignette: >
-  %\VignetteIndexEntry{Spatial interpolation and gridding with adw}
+  %\VignetteIndexEntry{adw: Angular Distance Weighting Interpolation}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
@@ -25,109 +25,144 @@ knitr::opts_chunk$set(
 )
 ```
 
+## 1. Overview
 
-## Overview {#angular-distance-weighting-interpolation}
+`adw` interpolates irregularly spaced station observations onto a regular
+longitude–latitude grid. Angular distance weighting (ADW) accounts for
+each station's distance from the grid point and its angular separation
+from the other selected stations.
 
-The `adw` package interpolates irregularly spaced station observations onto
-regular longitude-latitude grids using angular distance weighting. Each
-interpolated value depends on the distances to nearby stations and the angular
-separation between those stations as seen from the grid point.
+Use `adw()` for a single map. For a time series on a fixed grid, calculate
+station distances once and reuse them with `adw_caesar2006()` or
+`adw_quadrant()`. The package also averages observations within grid cells
+and calculates area-weighted regional means. All station locations and
+observations in the examples are simulated.
 
-Use `points2grid()` to average station observations within grid cells
-(Jones and Hulme, 1996), and `awa()` to calculate area-weighted averages of
-gridded values.
+## 2. Installation
 
-This study was supported by the National Natural Science Foundation of China (NSFC, Grant No. 42205177).
+**GitHub (recommended).** Install the latest development version from
+[GitHub](https://github.com/PanfengZhang/adw) with `pak`. Building from
+source requires a C++ toolchain, such as Rtools on Windows.
 
-## Citation
-
-If you use `adw` in your research, please cite the version of the package you
-used. This R command prints the citation for the installed version.
-
-```r
-citation("adw")
+```{r, eval=FALSE}
+if (!requireNamespace("pak", quietly = TRUE)) install.packages("pak")
+pak::pak("PanfengZhang/adw")
+packageVersion("adw")
 ```
 
-We used `adw_paper_r_revised()` and `adw_paper_rcpp_revised()` for the
-interpolation described in the following manuscript. [Example 8](#daily-quadrants)
-illustrates their use with simulated observations.
+**Sections 5.7–5.9 require adw 0.6.0 or later.**
 
-> Panfeng Zhang, Guoyu Ren, Xiaolan L. Wang, Yun Qin, Yuyu Ren, Xiubao Sun,
-> Guowei Yang, Jiajun He, Xiang Zheng, Siqi Zhang, and Chenchen Ren.
-> *A global gridded dataset of daily surface air temperature over land since 1900*.
-> Unpublished manuscript.
+**CRAN (basic examples only).** The [CRAN release](https://CRAN.R-project.org/package=adw)
+0.5.0 is older than the development version. It supports Sections 5.1–5.6
+but lacks `adw_caesar2006()`, `adw_caesar2006_r()`, `adw_quadrant()`,
+`adw_quadrant_r()` and `adw_simulate()`. The `quadrant_rule` argument is
+also unavailable. Use this alternative only if you need the CRAN release.
 
-When a public version of the manuscript is available, please cite that version
-alongside the package if you refer to the associated dataset.
-
-## References {#reference}
-
-Caesar, J., Alexander, L., and Vose, R. (2006). Large-scale changes in observed
-daily maximum and minimum temperatures: Creation and analysis of a new gridded
-data set. *Journal of Geophysical Research*, 111.
-<https://doi.org/10.1029/2005JD006280>
-
-Jones, P. D., and Hulme, M. (1996). Calculating regional climatic time series
-for temperature and precipitation: Methods and illustrations. *International
-Journal of Climatology*, 16(4), 361–377.
-<https://doi.org/10.1002/(SICI)1097-0088(199604)16:4%3C361::AID-JOC53%3E3.0.CO;2-F>
-
-
-## Installation
-
-To install the latest CRAN release, run the following command.
-
-```{r,eval=FALSE}
+```{r, eval=FALSE}
 install.packages("adw")
 ```
 
-Examples 7 and 8 use functions introduced in 0.5.0. The repeated daily
-interpolation example in [Section 8.5](#daily-checks) requires 0.5.1 or
-later. Use `pak` to install the latest version from GitHub. Building
-from source requires a C++ toolchain such as Rtools on Windows.
+**Optional packages for the examples**
+
+The Henan boundary comes from `cnmap` and requires internet access.
+The global simulation uses `rnaturalearth` and `rnaturalearthdata`.
+The illustrated tutorial also uses `ggplot2` and `tibble`.
 
 ```{r, eval=FALSE}
-if (!requireNamespace("pak", quietly = TRUE)) {
-  install.packages("pak")
-}
-pak::pak("PanfengZhang/adw")
+install.packages(c("cnmap", "rnaturalearth", "rnaturalearthdata", "ggplot2", "tibble"))
 ```
 
-The maps in
-Examples 1–5 use `cnmap` for the Henan boundary. To install the optional
-packages for the full tutorial, run the following command.
+## 3. Main Functions
 
-```{r, eval=FALSE}
-install.packages(c("cnmap", "ggplot2", "tibble", "rnaturalearth", "rnaturalearthdata"))
-```
+Each interpolation call processes one time step. `adw_caesar2006()` and
+`adw_quadrant()` use C++ for repeated calculations on pre-matched grids. Their `_r` counterparts
+use the same arguments and output columns so you can follow the selection
+and weighting steps in R and compare the results.
 
-## Examples {#interpolation}
+| Function | Purpose | Example |
+|---|---|---|
+| `adw()` | Apply ADW based on Caesar et al. (2006) for quick interpolation at a single time step. One search radius (`cdd`) applies to the entire grid. By default, each grid point uses the 3–10 nearest available stations within that radius. | 5.2–5.4 |
+| `adw_caesar2006()` | Apply ADW following Caesar et al. (2006) in C++ with a search radius that can vary by grid point and month. Reuse each grid point's pre-matched station list and distances to speed up interpolation across time steps. | 5.7 |
+| `adw_quadrant()` | Apply ADW in C++ using pre-matched station lists and distances to speed up repeated interpolation. Select the nearest available stations in four quadrants centered on each grid point, up to three per quadrant and 12 in total. | 5.8–5.9 |
+| `adw_caesar2006_r()` | Run the same algorithm as `adw_caesar2006()` in pure R. Follow the station selection and weighting steps to verify the C++ results. | 5.7 |
+| `adw_quadrant_r()` | Run the same algorithm as `adw_quadrant()` in pure R. Inspect the quadrant assignments, selection rules and weights to verify the C++ results. | 5.8–5.9 |
+| `adw_vector()`, `adw_sf()`, `adw_sv()` | Call basic ADW with numeric bounds, an `sf` polygon or a `terra::SpatVector` polygon, respectively. | 5.2–5.4 |
+| `points2grid()` | Average the observations inside each grid cell. | 5.5 |
+| `points2grid_vector()`, `points2grid_sf()`, `points2grid_sv()` | Calculate cell means for the three extent types. | 5.5 |
+| `awa()` | Calculate the area-weighted mean of grid values. | 5.6 |
+| `adw_simulate()` | Generate a land grid, candidate station tables and observations for one time step. | 5.7 |
 
-All station observations below are simulated. Examples 1–6 use temperatures
-around Henan, China. [Example 7](#interpolation-with-pre-matched-weather-stations)
-and [Example 8](#daily-quadrants) estimate the same daily temperature
-anomalies on a global land grid. Example 7 selects the nearest stations
-overall. Example 8 selects the nearest stations in each quadrant.
+## 4. Parameters
 
-### Example 1. Simulate and plot station observations {#generating-data-and-plot-scatter}
+Coordinates and grid spacing are in degrees. Station distances and the
+correlation decay distance (CDD) are in kilometers. A station contributes
+only if its observation and coordinates are finite and its distance is
+**strictly less than** the CDD.
 
-Stations outside the provincial boundary can still contribute to estimates
-inside it. The map shows all 100 stations. The same temperature scale is used
-for the station observations, interpolated values and grid cell means.
-The `cnmap` package retrieves Henan's boundary using the provincial code
-`410000`. The calls to `getMap()` in Examples 1 and 3 require an internet
-connection.
+| Input | Meaning |
+|---|---|
+| `ds` in `adw()`, `dd` in `points2grid()` | Station data frame with numeric `lon`, `lat` and `value`. |
+| `extent` | `c(xmin, xmax, ymin, ymax)` or a WGS 84 polygon (EPSG:4326). |
+| `gridsize` | Grid spacing. Defaults to 5° for basic ADW, 0.5° for `points2grid()` and 5° for `points2grid_*()`. |
+| `cdd` | Single search radius for basic ADW, default 1,000 km. |
+| `grd_stn` | Grid with `lon`, `lat`, a CDD column for each month used and a list column `stn`. Each station table contains `ID`, `lon`, `lat` and `distance` in ascending distance order. Ties retain their input order. |
+| `dd` for pre-matched grids | One time step with `ID` and numeric `value`. IDs are matched as text. Non-missing IDs must be unique within the day's observations and within each scanned candidate table. |
+| `month` | Selects `cdd_month1` through `cdd_month12`. The default is 1 (January). |
+| `dat`, `lat` in `awa()` | Finite grid values and corresponding cell-center latitudes, in the same order. |
 
-```{r station-observations, fig.alt="Simulated temperatures at 100 stations in and around Henan, China."}
+| Control | Meaning and default |
+|---|---|
+| `m` | Distance decay exponent, default 4. Larger values reduce the influence of distant stations. |
+| `nmin` | Minimum total number of usable stations, default 3. |
+| `nmax` | Maximum total, default 10 for basic and classical ADW or 12 for four-quadrant ADW. |
+| `candidate_limit` | Number of leading rows scanned before filtering by distance or availability. Defaults to 500 for Caesar et al. (2006) functions and `NULL` (all rows) for four-quadrant functions. |
+| `check` | Defaults to `TRUE`. Set to `FALSE` only for already checked rows of unchanged candidate tables. The daily observations are always checked. |
+| `quadrant_rule` | Defaults to `"unrestricted"` (A). Choose `"at_least_two"` (B) for two or more occupied quadrants or `"opposite_pair"` (C) for at least one opposite pair. |
+
+In `adw_simulate()`, `n_stations` sets the number of locations,
+`n_observations` the number reporting at the UTC `time`, and
+`n_candidates` the number stored per grid point. The simulator samples
+monthly radii from `cdd_values`. Set `seed` to reproduce the data.
+
+The defaults for `adw_simulate()` are 648 locations, 580 observations,
+a 5° grid, and 12 candidates per grid point. The default UTC time is
+2030-01-15 00:00:00. Monthly CDDs are sampled from 2,100 to 2,500 km in
+50 km increments. When you request fewer stations, the default observation
+and candidate counts are capped at the number of stations. Set `seed`
+explicitly for reproducible examples.
+
+## 5. Examples
+
+Run Sections 5.1–5.6 in order to compare station observations,
+interpolated temperatures and cell means on the same color scale.
+Sections 5.7–5.9 can run independently of the earlier sections. They start with a single grid point and then repeat the
+calculation on a simulated global land grid. The checks compare the
+two implementations on identical inputs.
+
+### 5.1 Simulate station observations
+
+Generate 100 temperatures in and around Henan, China. The table stores
+longitude and latitude in degrees and temperature in °C. The boundary
+provides geographic context for the plots. Stations outside it can
+contribute to estimates inside it.
+
+```{r simulate-stations}
 library(adw)
-library(ggplot2)
-library(sf)
-library(cnmap)
-
 set.seed(1)
 tavg <- data.frame(lon = runif(100, 110, 117),
                    lat = runif(100, 31, 37),
                    value = runif(100, 20, 35))
+head(tavg)
+```
+
+Download the Henan boundary with provincial code `410000`. The map
+settings below are reused in Sections 5.2, 5.3 and 5.5.
+
+```{r station-observations, fig.alt="Simulated temperatures at 100 stations in and around Henan, China."}
+library(ggplot2)
+library(sf)
+library(cnmap)
+
 hmap_sf <- getMap(code = "410000", returnClass = "sf") |> st_make_valid()
 
 map_style <- theme_minimal(base_size = 12) +
@@ -152,15 +187,20 @@ ggplot() + border +
   labs(title = "Station temperatures", subtitle = "Henan and surrounding areas  |  100 simulated stations")
 ```
 
-### Example 2. Interpolate over an `sf` extent {#usage-1}
+### 5.2 ADW interpolation using a numeric extent
 
-Pass a WGS 84 polygon (EPSG:4326) to `adw()`. Only grid centers inside the
-polygon are retained. The correlation decay distance (CDD) sets the search
-radius in kilometers. The default rule selects the nearest 3 to 10 stations.
+Specify the bounds in the order `c(xmin, xmax, ymin, ymax)`. The first
+grid center is half a grid cell east of the western edge and half a cell
+north of the southern edge. Here the first center is (110.05°, 31.05°).
+At each center, `adw()` selects the nearest 3 to 10 available stations
+strictly within 400 km. Fewer than three yield `NA`.
 
-```{r adw-sf, fig.alt="ADW estimates at grid centers within the Henan boundary."}
-sf_fit <- adw(tavg, extent = hmap_sf, gridsize = 0.1, cdd = 400)
-head(sf_fit)
+```{r adw-bounds, fig.alt="Temperature estimates on a rectangular grid around Henan."}
+bounds <- c(110, 117, 31, 37)
+surface <- adw(tavg, extent = bounds, gridsize = 0.1, cdd = 400)
+rect <- adw_vector(tavg, extent = bounds, gridsize = 0.1, cdd = 400)
+stopifnot(identical(surface, rect))
+head(surface, 3)
 
 plot_grid <- function(data, title, subtitle) {
   ggplot() +
@@ -168,115 +208,177 @@ plot_grid <- function(data, title, subtitle) {
     border + temperature_scale(scale_fill_fermenter) + map_style +
     labs(title = title, subtitle = subtitle)
 }
+plot_grid(surface, "Temperature across the full rectangle",
+          "ADW  |  0.1-degree grid  |  400 km search radius")
+```
+
+### 5.3 ADW interpolation using an sf polygon
+
+Use the `sf` polygon from Section 5.1 to limit the output to grid
+centers inside Henan. The search radius and station table stay the same.
+
+```{r adw-sf, fig.alt="ADW estimates at grid centers inside Henan."}
+sf_fit <- adw(tavg, extent = hmap_sf, gridsize = 0.1, cdd = 400)
+polygon_sf <- adw_sf(tavg, extent = hmap_sf, gridsize = 0.1, cdd = 400)
+stopifnot(identical(sf_fit, polygon_sf))
+head(sf_fit)
 plot_grid(sf_fit, "Temperature inside Henan", "ADW  |  0.1-degree grid  |  400 km search radius")
 ```
 
-### Example 3. Interpolate over a `SpatVector` extent {#usage-2}
+### 5.4 ADW interpolation using a SpatVector polygon
 
-Use `getMap()` to retrieve the same boundary as a `terra::SpatVector`. Compare the matched
-grid centers numerically. Polygon engines may classify points on a boundary
-differently, so the comparison also reports the number of shared centers.
+Request the same boundary as a `terra::SpatVector`. The two spatial
+libraries can classify centers on the boundary differently. Match the
+coordinates before comparing estimates.
 
 ```{r adw-spatvector}
 library(terra)
 
 hmap_sv <- getMap(code = "410000", returnClass = "sv")
 sv_fit <- adw(tavg, extent = hmap_sv, gridsize = 0.1, cdd = 400)
+polygon_sv <- adw_sv(tavg, extent = hmap_sv, gridsize = 0.1, cdd = 400)
+stopifnot(identical(sv_fit, polygon_sv))
 shared <- merge(sf_fit, sv_fit, by = c("lon", "lat"))
-c(sf = nrow(sf_fit), SpatVector = nrow(sv_fit), shared = nrow(shared))
-all.equal(shared$value.x, shared$value.y)
+stopifnot(nrow(shared) > 0, isTRUE(all.equal(shared$value.x, shared$value.y)))
+data.frame(sf = nrow(sf_fit), SpatVector = nrow(sv_fit), shared = nrow(shared))
 ```
 
-### Example 4. Interpolate over a numeric extent {#usage-3}
+### 5.5 Grid-cell averaging
 
-Specify `c(xmin, xmax, ymin, ymax)` in degrees. The provincial outline is
-shown for context. The estimates now cover the entire rectangle.
-
-```{r adw-bounds, fig.alt="Temperature estimates covering a rectangular grid around Henan."}
-bounds <- c(110, 117, 31, 37)
-rectangle <- adw(tavg, extent = bounds, gridsize = 0.1, cdd = 400)
-plot_grid(rectangle, "Temperature across the full rectangle",
-          "ADW  |  0.1-degree grid  |  400 km search radius")
-```
-
-### Example 5. Gridding station data with `points2grid()` {#usage-4}
-
-`points2grid()` averages observations within each cell. It accepts numeric,
-`sf` and `SpatVector` extents. A station on a cell's western or southern
-edge belongs to that cell. White cells have no observations.
+`points2grid()` averages observations within each cell (Jones and Hulme,
+1996). A station on a western or southern edge belongs to that cell.
+A station on an eastern or northern edge belongs to the next cell if
+that cell is in the grid. White cells have no observations and return `NaN`.
 
 ```{r grid-cell-means, fig.alt="Half-degree cell averages with unobserved cells in white."}
 cells <- points2grid(tavg, extent = bounds, gridsize = 0.5)
+rect_cells <- points2grid_vector(tavg, extent = bounds, gridsize = 0.5)
+stopifnot(identical(cells, rect_cells))
+head(cells)
 plot_grid(cells, "Mean temperature by grid cell",
           "0.5-degree grid  |  White cells have no observations")
 ```
 
-### Example 6. Calculate an area-weighted average {#area-weight-average}
+Set `gridsize` explicitly to compare the polygon-specific functions
+with `points2grid()` at the same resolution.
 
-Cell area decreases with latitude on a regular longitude-latitude grid.
-`awa()` weights each cell by the cosine of its center latitude. This mean
-describes only cells with observations.
+```{r polygon-cell-means}
+sf_cells <- points2grid_sf(tavg, extent = hmap_sf, gridsize = 0.5)
+sv_cells <- points2grid_sv(tavg, extent = hmap_sv, gridsize = 0.5)
+stopifnot(identical(sf_cells, points2grid(tavg, hmap_sf, gridsize = 0.5)),
+          identical(sv_cells, points2grid(tavg, hmap_sv, gridsize = 0.5)))
+```
+
+### 5.6 Area-weighted averaging
+
+Cell area decreases with latitude on a regular longitude–latitude grid.
+`awa()` weights each cell by the cosine of its center latitude. Remove
+empty cells from both vectors together. The result describes only the
+occupied cells in the rectangle.
 
 ```{r area-mean}
 observed <- cells[is.finite(cells$value), ]
-awa(observed$value, observed$lat)
+nrow(observed)
+awa(dat = observed$value, lat = observed$lat)
 ```
 
-### Example 7. Global ADW with the nearest stations {#interpolation-with-pre-matched-weather-stations}
+### 5.7 ADW with pre-matched stations
 
-#### 7.1 Prepare the candidate stations
+#### Follow one grid point
 
-For repeated daily interpolation, calculate the distances once. In a
-Tmax and Tmin analysis, use the largest of the 24 monthly CDDs at each grid
-point to pre-match every station within that radius. Sort each table by
-increasing distance. On each day, pass the grid for the temperature variable
-being interpolated, the corresponding month and a single day's observations.
+When the grid and station locations stay fixed, store each grid point's
+candidate stations in a list column named `stn`. Sort each table by
+increasing distance in kilometers. Supply a separate table of observations
+for one day, matched by station `ID`.
 
-This example simulates one variable. Setting `n_candidates = 648` initially
-includes all 648 stations. We then retain the stations within each grid
-point's maximum CDD across the 12 months. The daily selection can therefore
-reach any eligible station, even if closer stations have missing observations.
+Here a single grid point has seven candidates. Its January CDD is 100 km
+and its February CDD is 65 km. Station F has no observation on the January
+day, leaving six available stations.
 
-```{r paper-inputs}
+```{r}
 library(adw)
+
+grid <- data.frame(lon = 0, lat = 0, cdd_month1 = 100, cdd_month2 = 65)
+grid$stn <- list(data.frame(
+  ID = LETTERS[1:7],
+  lon = c(0.1, 0.2, 0.3, 0.4, 0.6, 0, -0.8),
+  lat = c(0.1, 0.2, 0.3, 0.4, 0, -0.7, 0),
+  distance = c(15.7, 31.5, 47.2, 62.9, 66.7, 77.8, 89.0)
+))
+dd <- data.frame(ID = LETTERS[1:7], value = c(2, 3, 4, 5, 1, NA, -1))
+```
+
+Use `adw_caesar2006()` to select the nearest eligible stations and
+return the estimate (`value`) and station count (`nstn`). To verify
+the calculation, compare it with `adw_caesar2006_r()` on the same inputs.
+
+```{r}
+caesar <- adw_caesar2006(grid, dd, month = 1)
+caesar_r <- adw_caesar2006_r(grid, dd, month = 1)
+stopifnot(isTRUE(all.equal(caesar, caesar_r, tolerance = 1e-12)))
+caesar
+```
+
+To inspect the R implementation, follow `monthly_cdd` and `dd` at the
+start of `adw_caesar2006_r()`. The function converts station IDs to text,
+checks for duplicates and drops observations with missing IDs or non-finite
+values. In the loop, `ds` holds the candidates for one grid point.
+The match by ID supplies each candidate's value. The eligible stations
+in `dx` remain in distance order. The function normalizes the weights
+`w` and stores the weighted mean in `dg$value[j]`.
+
+#### Prepare a global simulation
+
+On a fixed grid, compute station distances once. Keep enough candidates
+to cover each grid point's largest monthly CDD. The example starts with
+all 648 stations and retains those inside that radius. A more distant
+station can then contribute on a day when a closer station has no observation.
+
+```{r global-inputs}
 library(ggplot2)
 library(sf)
 
-simulated <- adw_paper_data_simulate(n_stations = 648, n_observations = 580,
-                                     n_candidates = 648, seed = 90421)
+simulated <- adw_simulate(n_stations = 648, n_observations = 580,
+                          n_candidates = 648, seed = 90421)
 grd_stn <- tibble::as_tibble(simulated$grd_stn)
 max_cdd <- do.call(pmax, grd_stn[paste0("cdd_month", 1:12)])
 grd_stn$stn <- Map(function(s, radius) {
   s[s$distance < radius, ]
 }, grd_stn$stn, max_cdd)
 
-dd <- simulated$dd
-observations <- dd[c("ID", "value")]
-time <- unique(dd$time)
+sim_dd <- simulated$dd
+observations <- sim_dd[c("ID", "value")]
+time <- unique(sim_dd$time)
 month <- as.integer(format(time, "%m", tz = "UTC"))
 time_label <- format(time, "%Y-%m-%d %H:%M UTC", tz = "UTC")
 head(grd_stn[c("lon", "lat", "cdd_month1")])
-head(grd_stn$stn[[which.max(vapply(grd_stn$stn, nrow, integer(1)))]])
-head(dd)
+sizes <- vapply(grd_stn$stn, nrow, integer(1))
+head(grd_stn$stn[[which.max(sizes)]])
+head(sim_dd)
 ```
 
 The grid can be a tibble or a data frame. Each entry in `stn` contains
 unique station IDs, coordinates in degrees and distances in kilometers.
 The observation table has at most one row per station ID for the selected day.
 
-#### 7.2 Plot the station distribution {#station-distribution}
+#### Plot the simulated stations
 
 Join observations to station locations by ID. Grey points mark the 68
 stations without an observation. The station and interpolation maps share a
 temperature anomaly scale centered on zero. Coastlines come from Natural Earth.
 
-```{r paper-stations, fig.width=9, fig.height=5.9, fig.alt="Global temperature anomalies at 580 simulated stations. Grey points mark missing observations."}
+```{r global-stations, fig.width=9, fig.height=5.9, fig.alt="Global temperature anomalies at 580 simulated stations. Grey points mark missing observations."}
+map_style <- theme_minimal(base_size = 12) +
+  theme(axis.title = element_blank(), legend.position = "bottom",
+        plot.title = element_text(face = "bold", colour = "#19364B"),
+        plot.subtitle = element_text(colour = "#405A6B", margin = margin(b = 9)),
+        panel.grid.major = element_line(colour = "#DEE6EA", linewidth = 0.3))
 wld <- rnaturalearth::ne_coastline(scale = 110, returnclass = "sf")
-stations <- merge(simulated$stations, dd, by = "ID", all.x = TRUE)
+stations <- merge(simulated$stations, sim_dd, by = "ID", all.x = TRUE)
 world <- coord_sf(crs = 4326, default_crs = 4326, xlim = c(-180, 180),
                   ylim = c(-90, 90), expand = FALSE)
 coast <- geom_sf(data = wld, colour = "#435663", linewidth = 0.25)
-limit <- max(5, ceiling(max(abs(dd$value))))
+limit <- max(5, ceiling(max(abs(sim_dd$value))))
 anomaly_scale <- scale_fill_fermenter(
   type = "div", palette = "RdBu", direction = -1, breaks = -4:4,
   limits = c(-limit, limit), na.value = "#A2ADB3",
@@ -291,31 +393,30 @@ ggplot() + coast +
   labs(title = "Station anomalies", subtitle = time_label)
 ```
 
-#### 7.3 Test the original method in R and C++ {#interpolation-in-r-and-c}
+#### Compare classical ADW in R and C++
 
-The original ADW method (Caesar et al., 2006) uses the nearest 3 to 10
+Classical ADW (Caesar et al., 2006) uses the nearest 3 to 10
 stations with finite observations strictly within the month's CDD. Set
 `candidate_limit` to the largest candidate table size so that both examples
 consider the same stations. Check the station counts and interpolated
 values at every grid point.
 
 ```{r original-interpolate}
-full <- max(1L, vapply(grd_stn$stn, nrow, integer(1)))
-original_r <- adw_paper_r(grd_stn, observations, month = month,
-                          candidate_limit = full)
-original_cpp <- adw_paper_rcpp(grd_stn, observations, month = month,
-                                candidate_limit = full)
-
-stopifnot(identical(original_r$nstn, original_cpp$nstn),
-          isTRUE(all.equal(original_r, original_cpp, tolerance = 1e-12)))
-head(original_r[is.finite(original_r$value), ])
+full <- max(1L, sizes)
+caesar <- adw_caesar2006(grd_stn, observations, month = month,
+                         candidate_limit = full)
+caesar_r <- adw_caesar2006_r(grd_stn, observations, month = month,
+                             candidate_limit = full)
+stopifnot(identical(caesar$nstn, caesar_r$nstn),
+          isTRUE(all.equal(caesar, caesar_r, tolerance = 1e-12)))
+head(caesar[is.finite(caesar$value), ])
 ```
 
-#### 7.4 Map the original ADW estimates
+#### Map the classical ADW estimates
 
 The R and C++ results agree within numerical precision, so one map
 represents both. Use the same 5-degree grid, coastlines and color scale
-for the four-quadrant estimates in Example 8. Grey cells lack an estimate.
+for the four-quadrant estimates in Section 5.8. Grey cells lack an estimate.
 
 ```{r original-map, fig.width=9, fig.height=5.9, fig.alt="Global temperature anomalies using the nearest three to ten stations per land grid point."}
 plot_anomalies <- function(result, title) {
@@ -324,25 +425,12 @@ plot_anomalies <- function(result, title) {
     coast + anomaly_scale + world + map_style +
     labs(title = title, subtitle = paste(time_label, " |  Grey indicates missing estimates"))
 }
-plot_anomalies(original_r, "Original ADW with the 3 to 10 nearest stations")
+plot_anomalies(caesar, "Classical ADW with the 3 to 10 nearest stations")
 ```
 
-### Example 8. Global ADW with four-quadrant station selection {#daily-quadrants}
+### 5.8 Four-quadrant station selection
 
-We used **`adw_paper_r_revised()` and `adw_paper_rcpp_revised()`** to
-interpolate daily temperature anomalies for the dataset described in our
-unpublished manuscript, [*A global gridded dataset of daily surface air
-temperature over land since 1900*](#citation).
-
-**Prof. Xiaolan L. Wang proposed the four-quadrant station selection scheme**
-implemented in both functions.
-
-This example uses the same 580 simulated observations, candidate tables, month and grid as in
-[Example 7](#interpolation-with-pre-matched-weather-stations). The only
-change is how stations are selected. The [station map](#station-distribution)
-applies to both examples.
-
-#### 8.1 Select up to three stations per quadrant {#quadrant-selection}
+#### Select up to three stations per quadrant
 
 Measure the [initial bearing](https://www.movable-type.co.uk/scripts/latlong.html)
 from the grid point to each station clockwise from true north. Only stations
@@ -356,58 +444,92 @@ selected month are eligible.
 | Southwest | 180° ≤ bearing < 270° | `nstn_SW` |
 | Northwest | 270° ≤ bearing < 360° | `nstn_NW` |
 
-The revised functions retain the nearest three eligible stations per
+The four-quadrant functions retain the nearest three eligible stations per
 quadrant, or all of them if fewer are available. The ADW angular weights
-still use the individual bearings. With identical candidate lists, CDDs
-and observations, the minimum of three stations gives both methods the
-same coverage. If any quadrant contains three stations, at least three
-are retained. Otherwise, all eligible stations are retained.
+still use the individual bearings.
 
-#### 8.2 Test the four-quadrant method in R and C++
+Return to the seven stations in `grid` and `dd`. By default,
+`adw_quadrant()` scans the full candidate table.
+The default rule allows a single occupied quadrant. The reference
+implementation in `adw_quadrant_r()` should give the same counts and
+the same estimate within numerical precision.
 
-Both revised functions scan the full pre-matched tables by default. Check
+```{r}
+jan <- adw_quadrant(grid, dd, month = 1)
+jan_r <- adw_quadrant_r(grid, dd, month = 1)
+stopifnot(identical(jan[-3], jan_r[-3]),
+          isTRUE(all.equal(jan$value, jan_r$value, tolerance = 1e-12)))
+jan
+```
+
+Stations A through D are northeast of the grid point. Only A, B and C
+contribute because D is the farthest of the four. E lies due east and G
+due west. The four counts sum to five, one fewer than in the classical calculation.
+
+**Reuse the grid in February.**
+
+With the February CDD of 65 km, only A through D are in range. A is missing
+on this day, so D takes its place. Three stations in one quadrant suffice.
+With fewer than three available stations, the value and all counts are `NA`.
+
+```{r}
+feb_dd <- data.frame(ID = LETTERS[1:7], value = c(NA, 3, 4, 5, 1, 2, -1))
+feb <- adw_quadrant(grid, feb_dd, month = 2)
+feb
+stopifnot(feb$nstn == 3L, feb$nstn_NE == 3L)
+```
+
+#### Compare R and C++ on the simulated land grid
+
+Reuse `grd_stn`, `observations` and `month` from Section 5.7. For the
+default rule A, a minimum of three and identical candidate lists, the
+two methods cover the same grid points. If any quadrant contains three
+eligible stations, at least three are retained. Otherwise all eligible
+stations are retained. The selected stations and weights can still differ.
+
+Both four-quadrant functions scan the full pre-matched tables by default. Check
 that the R and C++ results agree, that each quadrant supplies at most three
 stations and that the four counts sum to `nstn` at every valid grid point.
 
-```{r revised-interpolate}
-revised_r <- adw_paper_r_revised(grd_stn, observations, month = month)
-revised_cpp <- adw_paper_rcpp_revised(grd_stn, observations, month = month)
+```{r quadrant-interpolate}
+quadrant <- adw_quadrant(grd_stn, observations, month = month)
+quadrant_r <- adw_quadrant_r(grd_stn, observations, month = month)
 
 counts <- c("nstn_NE", "nstn_SE", "nstn_SW", "nstn_NW")
-valid <- is.finite(revised_r$value)
-used <- revised_r[valid, counts]
-stopifnot(identical(is.na(original_r$value), is.na(revised_r$value)),
-          identical(revised_r[counts], revised_cpp[counts]),
-          isTRUE(all.equal(revised_r, revised_cpp, tolerance = 1e-12)),
+valid <- is.finite(quadrant$value)
+used <- quadrant[valid, counts]
+stopifnot(identical(is.na(caesar$value), is.na(quadrant$value)),
+          identical(quadrant[counts], quadrant_r[counts]),
+          isTRUE(all.equal(quadrant, quadrant_r, tolerance = 1e-12)),
           all(used >= 0 & used <= 3),
-          all(rowSums(used) == revised_r$nstn[valid]),
-          all(revised_r$nstn[valid] %in% 3:12),
-          all(is.na(revised_r[!valid, c("value", "nstn", counts)])))
-head(revised_r[valid, ])
+          all(rowSums(used) == quadrant$nstn[valid]),
+          all(quadrant$nstn[valid] %in% 3:12),
+          all(is.na(quadrant[!valid, c("value", "nstn", counts)])))
+head(quadrant[valid, ])
 ```
 
 A zero count means that a quadrant supplied no stations to a valid
 estimate. When fewer than three stations qualify, the estimate and all
 five counts are missing.
 
-#### 8.3 Map the four-quadrant ADW estimates
+#### Map the four-quadrant ADW estimates
 
-Compare this map with the one in Section 7.4. Both use the same anomaly
+Compare this map with the one in Section 5.7. Both use the same anomaly
 breaks from −4 to 4 °C, with zero at the center of the color scale.
 
-```{r revised-map, fig.width=9, fig.height=5.9, fig.alt="Global temperature anomalies estimated by four-quadrant ADW with three to twelve stations per grid point."}
-plot_anomalies(revised_r, "Four-quadrant ADW with up to 3 stations per quadrant")
+```{r quadrant-map, fig.width=9, fig.height=5.9, fig.alt="Global temperature anomalies estimated by four-quadrant ADW with three to twelve stations per grid point."}
+plot_anomalies(quadrant, "Four-quadrant ADW with up to 3 stations per quadrant")
 ```
 
-#### 8.4 Map the number of contributing quadrants
+#### Map the number of contributing quadrants
 
 For each valid grid point, count the quadrants that contributed at least
 one station. A point can receive an estimate from just one quadrant. Even
 four occupied quadrants need not carry equal weight.
 
-```{r paper-directions, fig.width=9, fig.height=5.9, fig.alt="Map of the number of occupied quadrants at each interpolated land grid point."}
-direction_map <- revised_cpp[c("lon", "lat")]
-direction_map$directions <- factor(rowSums(revised_cpp[counts] > 0), levels = 1:4)
+```{r contributing-quadrants, fig.width=9, fig.height=5.9, fig.alt="Map of the number of occupied quadrants at each interpolated land grid point."}
+direction_map <- quadrant[c("lon", "lat")]
+direction_map$directions <- factor(rowSums(quadrant[counts] > 0), levels = 1:4)
 ggplot() +
   geom_tile(data = direction_map, aes(lon, lat, fill = directions), width = 5, height = 5) +
   coast + world + map_style +
@@ -419,12 +541,12 @@ ggplot() +
        subtitle = "A quadrant counts once whether it contributes one, two or three stations.")
 ```
 
-#### 8.5 Check fixed candidate tables once for a daily series {#daily-checks}
+#### Check fixed candidate tables once for a daily series
 
 For repeated maps on the same grid, the station IDs, coordinates and
 distances in `grd_stn$stn` often stay fixed while the observations in
-`dd` change every day. In version 0.5.1, all four functions in Examples
-7 and 8 accept `check` as their last argument. The default `TRUE` validates
+`dd` change every day. All pre-matched functions in Sections 5.7–5.9 accept
+the `check` argument. The default `TRUE` validates
 the candidate tables on every call. After the first successful call,
 set `check = FALSE` to skip repeated checks of the candidate columns,
 distance order and uniqueness of candidate IDs.
@@ -439,28 +561,222 @@ days <- list(observations, second_day)
 daily <- vector("list", length(days))
 check_grid <- TRUE
 for (i in seq_along(days)) {
-  daily[[i]] <- adw_paper_rcpp_revised(
+  daily[[i]] <- adw_quadrant(
     grd_stn, days[[i]], month = month, check = check_grid
   )
   check_grid <- FALSE
 }
-reference <- adw_paper_rcpp_revised(grd_stn, second_day, month = month)
-stopifnot(identical(daily[[1]], revised_cpp), identical(daily[[2]], reference))
+reference <- adw_quadrant(grd_stn, second_day, month = month)
+stopifnot(identical(daily[[1]], quadrant), identical(daily[[2]], reference))
 vapply(daily, function(x) sum(is.finite(x$value)), integer(1))
 ```
 
-The R functions match IDs across the grid in one pass. The C++ functions
-read the candidate tables directly and build a lookup table for the
-current observations. Both settings check grid columns, monthly CDD,
-parameters and the day's observations, including duplicate IDs. Every
-call selects available stations and recalculates weights. Changing the
-month or the order of observations does not require another candidate
-check if the tables and scanned rows are unchanged.
+The C++ functions build a lookup table for the current observations.
+Both settings of `check` validate the grid columns, monthly CDD, parameters
+and daily observations. Every call selects stations again and recalculates
+the weights. A change in month or observation order alone does not require
+another candidate check.
 
-Initialize `check_grid` before the year loop in each worker that processes
-one variable and calendar month. The functions keep no validation state
-between calls. Reset the flag to `TRUE` after changing a candidate table
-or increasing the scan limit to include unchecked rows. For example,
-the original functions check up to 500 rows by default, while the revised
-functions check every row. An unsorted table can cause a search to stop
-too soon, and a duplicate ID can give one station too much weight.
+The functions keep no validation state between calls. Reset `check` to
+`TRUE` after changing a candidate table or increasing the scan limit to
+include unchecked rows. For example, checking the first 500 rows with
+`adw_caesar2006()` leaves any later rows unchecked. The four-quadrant
+functions scan the full table by default.
+
+### 5.9 Comparison of quadrant rules
+
+#### Compare the rules at one grid point
+
+All three rules keep up to three stations per quadrant. The direction
+test uses the stations remaining after `nmax`. It never adds a more
+distant station or changes an accepted estimate.
+
+| Scheme | `quadrant_rule` | Required directions |
+|---|---|---|
+| A | `"unrestricted"` (default) | Any distribution, including one quadrant. |
+| B | `"at_least_two"` | At least two quadrants, adjacent or opposite. |
+| C | `"opposite_pair"` | Both NE and SW, or both SE and NW. |
+
+Remove G from January's observations. The remaining three NE stations
+and one SE station occupy two adjacent quadrants. They pass A and B.
+
+```{r}
+adjacent <- dd
+adjacent$value[adjacent$ID == "G"] <- NA
+a <- adw_quadrant(grid, adjacent, quadrant_rule = "unrestricted")
+b <- adw_quadrant(grid, adjacent, quadrant_rule = "at_least_two")
+c_fit <- adw_quadrant(grid, adjacent, quadrant_rule = "opposite_pair")
+stopifnot(identical(a, adw_quadrant(grid, adjacent)),
+          identical(a, b), is.na(c_fit$value))
+rbind(A = a, B = b, C = c_fit)
+```
+
+When fewer than `nmin` stations qualify or a rule fails, the grid coordinates
+stay in place and `value`, `nstn` and all four quadrant counts become `NA`. Restore station G in the NW by
+using the original `dd`. SE and NW now form an opposite pair, so C also
+retains the estimate of 2.247795.
+
+```{r}
+opposite <- adw_quadrant_r(grid, dd, quadrant_rule = "opposite_pair")
+stopifnot(identical(opposite, jan_r))
+```
+
+With only NE stations in February, A is the only scheme that gives
+an estimate. Use the R implementation to verify B and C.
+
+```{r}
+feb_b <- adw_quadrant_r(grid, feb_dd, month = 2, quadrant_rule = "at_least_two")
+feb_c <- adw_quadrant_r(grid, feb_dd, month = 2, quadrant_rule = "opposite_pair")
+stopifnot(is.finite(feb$value), is.na(feb_b$value), is.na(feb_c$value))
+```
+
+#### Interpret the final station counts
+
+All three schemes select up to three stations per quadrant and require
+at least `nmin` stations in total. The examples below use the default
+`nmin = 3` and `nmax = 12`. An occupied quadrant contributes at least one
+station to the final selection.
+
+| Selected station counts (NE, SE, SW, NW) | A · unrestricted | B · at_least_two | C · opposite_pair |
+|:---|:---:|:---:|:---:|
+| 1, 0, 1, 0 | Missing | Missing | Missing |
+| 3, 0, 0, 0 | Keep | Missing | Missing |
+| 3, 1, 0, 0 | Keep | Keep | Missing |
+| 2, 0, 1, 0 | Keep | Keep | Keep |
+| 0, 2, 0, 1 | Keep | Keep | Keep |
+| 3, 1, 0, 1 | Keep | Keep | Keep |
+
+Scheme A allows all three stations in one quadrant. Scheme B requires
+at least two occupied quadrants. Scheme C requires NE and SW together
+or SE and NW together. Any three occupied quadrants contain an opposite
+pair. Two stations alone still fail the minimum in the first row.
+
+If you lower `nmax`, the rule applies to the stations left after that
+limit. For example, if the first three selected stations are in NE and
+the fourth in SW, `nmax = 3` leaves only NE. Neither B nor C brings the
+fourth station back.
+
+#### Compare estimates and coverage on the simulated land grid
+
+Reuse the global inputs from Section 5.7. The calculation in Section 5.8
+already checked all candidate rows, so the following calls use `check = FALSE`.
+First check that specifying scheme A gives the default result. Then
+compare R and C++ for each rule.
+
+```{r quadrant-rules-compare}
+a <- adw_quadrant(grd_stn, observations, month, check = FALSE,
+                  quadrant_rule = "unrestricted")
+b <- adw_quadrant(grd_stn, observations, month, check = FALSE,
+                  quadrant_rule = "at_least_two")
+c_fit <- adw_quadrant(grd_stn, observations, month, check = FALSE,
+                      quadrant_rule = "opposite_pair")
+
+stopifnot(identical(a, quadrant))
+rules <- c("unrestricted", "at_least_two", "opposite_pair")
+fits <- list(a, b, c_fit)
+for (i in seq_along(rules)) {
+  r_fit <- adw_quadrant_r(grd_stn, observations, month, check = FALSE,
+                          quadrant_rule = rules[i])
+  stopifnot(identical(r_fit[-3], fits[[i]][-3]),
+            isTRUE(all.equal(r_fit$value, fits[[i]]$value, tolerance = 1e-12)))
+}
+
+ok_a <- is.finite(a$value)
+ok_b <- is.finite(b$value)
+ok_c <- is.finite(c_fit$value)
+stopifnot(all(!ok_c | ok_b), all(!ok_b | ok_a),
+          identical(b[ok_b, ], a[ok_b, ]),
+          identical(c_fit[ok_c, ], a[ok_c, ]))
+retained <- c(sum(ok_a), sum(ok_b), sum(ok_c))
+data.frame(rule = rules, estimates = retained, lost_from_A = sum(ok_a) - retained,
+           coverage_pct = round(100 * retained / nrow(grd_stn), 1))
+```
+
+Coverage here is the percentage of simulated land grid points with an
+estimate, with equal weight per grid point. The stricter rules leave
+the observations, weights and values of retained estimates unchanged.
+Where a rule fails, the output keeps `lon` and `lat` and sets `value`
+and all five station counts to `NA`. Keep scheme A's counts if you want
+to inspect which directions were missing.
+
+#### Map the effect of the rules
+
+Orange cells have stations in a single quadrant. Gold cells have stations
+in exactly two adjacent quadrants. Blue cells contain an opposite pair
+and pass all three rules. Grey cells already lacked an estimate under A.
+
+```{r quadrant-rules-map, fig.width=9, fig.height=5.9, fig.alt="Simulated land grid showing where each quadrant rule permits an estimate."}
+coverage_map <- a[c("lon", "lat")]
+coverage_map$passes <- "None"
+coverage_map$passes[ok_a] <- "A only"
+coverage_map$passes[ok_b] <- "A and B"
+coverage_map$passes[ok_c] <- "A, B and C"
+ggplot() +
+  geom_tile(data = coverage_map, aes(lon, lat, fill = passes), width = 5, height = 5) +
+  coast + world + map_style +
+  scale_fill_manual(name = "Rules passed",
+                    values = c("None" = "#CDD4D9", "A only" = "#D96427",
+                               "A and B" = "#EACD7B", "A, B and C" = "#165777"),
+                    limits = c("None", "A only", "A and B", "A, B and C")) +
+  labs(title = "Which grid points retain an estimate?", subtitle = time_label)
+```
+
+## 6. Documentation
+
+For argument definitions and return values, open the function help.
+To repeat these examples, record the package version and session
+information along with the seed and interpolation parameters.
+
+```{r, eval=FALSE}
+help("adw_caesar2006", package = "adw")
+help("adw_quadrant", package = "adw")
+help("adw_simulate", package = "adw")
+packageVersion("adw")
+sessionInfo()
+```
+
+The [repository](https://github.com/PanfengZhang/adw) contains the R
+implementations in `R/adw_caesar2006.R` and `R/adw_quadrant.R`. The
+corresponding C++ implementations are in `src/adw_caesar2006.cpp` and
+`src/adw_quadrant.cpp`. See `NEWS.md` for changes between versions.
+
+## 7. Citation and References
+
+Cite the version of `adw` used in your analysis.
+
+```{r, eval=FALSE}
+citation("adw")
+```
+
+**Related manuscript**
+
+The four-quadrant station selection in `adw_quadrant()` and
+`adw_quadrant_r()` was developed in connection with the following study.
+
+> Panfeng Zhang, Guoyu Ren, Xiaolan L. Wang, Yun Qin, Yuyu Ren, Xiubao Sun,
+> Guowei Yang, Jiajun He, Xiang Zheng, Siqi Zhang, and Chenchen Ren.
+> *A global gridded dataset of daily surface air temperature over land since 1900*.
+> *Unpublished manuscript*.
+
+**ADW interpolation**
+
+Caesar, J., Alexander, L., and Vose, R. (2006). Large-scale changes in observed
+daily maximum and minimum temperatures: Creation and analysis of a new gridded
+data set. *Journal of Geophysical Research*, 111.
+<https://doi.org/10.1029/2005JD006280>
+
+**Grid-cell averaging**
+
+Jones, P. D., and Hulme, M. (1996). Calculating regional climatic time series
+for temperature and precipitation: Methods and illustrations. *International
+Journal of Climatology*, 16(4), 361–377.
+<https://doi.org/10.1002/(SICI)1097-0088(199604)16:4%3C361::AID-JOC53%3E3.0.CO;2-F>
+
+## 8. Acknowledgements and License
+
+We thank Prof. Xiaolan L. Wang for proposing the four-quadrant selection
+scheme and the opposite-pair requirement. The National Natural Science
+Foundation of China supported this work (NSFC, Grant No. 42205177).
+
+`adw` is distributed under the [GNU General Public License, version 3](https://www.gnu.org/licenses/gpl-3.0.html)
+(GPL-3).
